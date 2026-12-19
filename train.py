@@ -154,7 +154,7 @@ def main() -> None:
                     }
                     temporary_path = output_dir / "cluster_ai.tmp.pt"
                     torch.save(checkpoint, temporary_path)
-                    temporary_path.replace(output_dir / "cluster_ai.pt")
+                    temporary_path.replace(output_dir / "cluster_ai_best.pt")
 
             xb, yb = get_batch(train_data)
             _, loss = model(xb, yb)
@@ -165,8 +165,24 @@ def main() -> None:
             )
             optimizer.step()
 
+    # Keep final optimizer-updated weights separate from the best validation checkpoint.
+    final_checkpoint = {
+        "model_state_dict": model.state_dict(),
+        "model_config": model_config,
+        "tokenizer": tokenizer.to_dict(),
+        "training_config": config,
+        "validation_loss": best_val,
+        "step": max_steps - 1,
+        "optimizer_steps_completed": max_steps,
+        "parameter_count": parameter_count,
+    }
+    final_temporary_path = output_dir / "cluster_ai.final.tmp.pt"
+    torch.save(final_checkpoint, final_temporary_path)
+    final_temporary_path.replace(output_dir / "cluster_ai.pt")
+
     print(f"Training finished. Best validation loss: {best_val:.4f}")
-    print(f"Checkpoint: {output_dir / 'cluster_ai.pt'}")
+    print(f"Final checkpoint: {output_dir / 'cluster_ai.pt'}")
+    print(f"Best checkpoint: {output_dir / 'cluster_ai_best.pt'}")
     print(f"Experiment metrics: {log_path}")
 
 
