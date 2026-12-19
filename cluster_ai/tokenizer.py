@@ -7,16 +7,18 @@ class ByteTokenizer:
     vocab_size = 256
 
     def encode(self, text: str) -> list[int]:
+        if not isinstance(text, str):
+            raise TypeError("Tokenizer input must be a string.")
         return list(text.encode("utf-8"))
 
     def decode(self, token_ids: list[int]) -> str:
-        try:
-            raw = bytes(int(token_id) for token_id in token_ids)
-        except (ValueError, OverflowError) as exc:
-            raise ValueError("Token IDs must be integers between 0 and 255.") from exc
+        if not isinstance(token_ids, (list, tuple)):
+            raise TypeError("Token IDs must be provided as a list or tuple.")
+        if any(type(token_id) is not int for token_id in token_ids):
+            raise ValueError("Token IDs must be integers between 0 and 255.")
         if any(token_id < 0 or token_id > 255 for token_id in token_ids):
             raise ValueError("Token IDs must be integers between 0 and 255.")
-        return raw.decode("utf-8", errors="replace")
+        return bytes(token_ids).decode("utf-8", errors="replace")
 
     def to_dict(self) -> dict:
         return {"type": "utf8_byte", "vocab_size": self.vocab_size}
