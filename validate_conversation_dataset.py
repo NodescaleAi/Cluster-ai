@@ -91,6 +91,7 @@ def validate_file(path: Path, *, require_approved: bool = True) -> dict[str, Any
             try:
                 record = json.loads(raw)
             except json.JSONDecodeError as exc:
+                counts["rejected"] += 1
                 issues.append({"line": line_number, "errors": [f"invalid JSON: {exc.msg}"]})
                 continue
             errors, digest = validate_record(record, require_approved=require_approved)
