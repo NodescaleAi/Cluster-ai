@@ -9,7 +9,7 @@ This file records candidate sources before any text is admitted to a training co
 - Content: public-domain Voice of America news text, distributed as a multilingual corpus.
 - Dataset collection license: CC BY 4.0; cite the MOT paper and preserve attribution.
 - Coverage: the repository README lists 43 languages in its current release, including Bangla and Urdu. It does not list Hindi.
-- Size: the project README reports about 5.6 GB compressed for all sites.
+- Size: the upstream project README reports about 5.6 GB compressed for all sites. The selective importer defaults to a 350 MB maximum per archive and downloads only explicitly requested language codes.
 - Intended role: broad multilingual language-model pretraining text. It is news-domain material, not a conversational instruction dataset, so it cannot by itself teach assistant behavior or balanced general knowledge.
 - Handling: download only selected language/site archives; keep the raw archive outside Git; record release/version, source URL, date, language, and checksums in a private manifest. Do not upload corpus archives or extracted text to this repository.
 
