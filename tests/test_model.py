@@ -3,30 +3,43 @@ import unittest
 import torch
 
 from cluster_ai.model import ClusterLanguageModel
-from cluster_ai.tokenizer import CharTokenizer
+from cluster_ai.tokenizer import ByteTokenizer
 
 
 class TokenizerTests(unittest.TestCase):
-    def test_round_trip(self):
-        tokenizer = CharTokenizer("cluster ai")
-        self.assertEqual(tokenizer.decode(tokenizer.encode("ai")), "ai")
+    def setUp(self):
+        self.tokenizer = ByteTokenizer()
 
-    def test_unknown_character_is_rejected(self):
-        tokenizer = CharTokenizer("abc")
+    def test_ascii_round_trip(self):
+        text = "Cluster AI"
+        self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(text)), text)
+
+    def test_multilingual_round_trip(self):
+        text = "Cluster AI — नमस्ते — مرحباً — こんにちは"
+        self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(text)), text)
+
+    def test_fixed_vocabulary(self):
+        self.assertEqual(self.tokenizer.vocab_size, 256)
+
+    def test_checkpoint_config_round_trip(self):
+        restored = ByteTokenizer.from_dict(self.tokenizer.to_dict())
+        self.assertEqual(restored.decode(restored.encode("AI")), "AI")
+
+    def test_invalid_token_is_rejected(self):
         with self.assertRaises(ValueError):
-            tokenizer.encode("z")
+            self.tokenizer.decode([256])
 
 
 class ModelTests(unittest.TestCase):
     def setUp(self):
         self.model = ClusterLanguageModel(
-            vocab_size=16, block_size=8, n_embd=16, n_head=4, n_layer=2, dropout=0.0
+            vocab_size=256, block_size=8, n_embd=16, n_head=4, n_layer=2, dropout=0.0
         )
 
     def test_forward_shape_and_loss(self):
-        tokens = torch.randint(0, 16, (2, 8))
+        tokens = torch.randint(0, 256, (2, 8))
         logits, loss = self.model(tokens, tokens)
-        self.assertEqual(tuple(logits.shape), (2, 8, 16))
+        self.assertEqual(tuple(logits.shape), (2, 8, 256))
         self.assertIsNotNone(loss)
         self.assertTrue(torch.isfinite(loss))
 
