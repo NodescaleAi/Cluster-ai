@@ -1,39 +1,28 @@
-"""A small character-level tokenizer for the first Cluster AI milestone."""
+"""UTF-8 byte tokenizer: fixed vocabulary, multilingual and no unknown tokens."""
 
 
-class CharTokenizer:
-    def __init__(self, text: str):
-        if not text:
-            raise ValueError("Tokenizer training text cannot be empty.")
-        self.chars = sorted(set(text))
-        self.stoi = {char: index for index, char in enumerate(self.chars)}
-        self.itos = {index: char for char, index in self.stoi.items()}
+class ByteTokenizer:
+    """Encode text as UTF-8 bytes. Token IDs are always in the range 0..255."""
 
-    @property
-    def vocab_size(self) -> int:
-        return len(self.chars)
+    vocab_size = 256
 
     def encode(self, text: str) -> list[int]:
-        unknown = sorted(set(text) - set(self.stoi))
-        if unknown:
-            raise ValueError(f"Text contains characters outside the vocabulary: {unknown!r}")
-        return [self.stoi[char] for char in text]
+        return list(text.encode("utf-8"))
 
     def decode(self, token_ids: list[int]) -> str:
         try:
-            return "".join(self.itos[int(token_id)] for token_id in token_ids)
-        except KeyError as exc:
-            raise ValueError(f"Unknown token id: {exc.args[0]}") from exc
+            raw = bytes(int(token_id) for token_id in token_ids)
+        except (ValueError, OverflowError) as exc:
+            raise ValueError("Token IDs must be integers between 0 and 255.") from exc
+        if any(token_id < 0 or token_id > 255 for token_id in token_ids):
+            raise ValueError("Token IDs must be integers between 0 and 255.")
+        return raw.decode("utf-8", errors="replace")
 
     def to_dict(self) -> dict:
-        return {"chars": self.chars}
+        return {"type": "utf8_byte", "vocab_size": self.vocab_size}
 
     @classmethod
-    def from_dict(cls, payload: dict) -> "CharTokenizer":
-        chars = payload.get("chars")
-        if not isinstance(chars, list) or not chars:
-            raise ValueError("Checkpoint contains an invalid tokenizer vocabulary.")
-        tokenizer = cls("".join(chars))
-        if tokenizer.chars != chars:
-            raise ValueError("Checkpoint tokenizer vocabulary is not normalized.")
-        return tokenizer
+    def from_dict(cls, payload: dict) -> "ByteTokenizer":
+        if payload != {"type": "utf8_byte", "vocab_size": 256}:
+            raise ValueError("Unsupported or invalid tokenizer configuration.")
+        return cls()
