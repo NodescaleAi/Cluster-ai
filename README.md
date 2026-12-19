@@ -4,7 +4,7 @@
 
 Cluster AI is an experimental small-language-model project. It trains a compact decoder-only Transformer from randomly initialized weights. It does **not** load Qwen, Llama, Gemma, or another pretrained model.
 
-> **Status:** Research prototype. The repository contains a starter training and inference pipeline. It does not yet contain a production-ready assistant, Android app, or a useful pretrained checkpoint.
+> **Status:** Research prototype. The repository contains a starter training and inference pipeline plus evaluation tooling. It does not yet contain a production-ready assistant, Android app, or a useful pretrained checkpoint.
 
 ## Project principles
 
@@ -14,63 +14,66 @@ Cluster AI is an experimental small-language-model project. It trains a compact 
 - Keep cloud training separate from the planned Android inference app.
 - Use only appropriately licensed or authorized training data.
 
-## Current milestone: training foundations
+## Current milestone: evaluation foundations
 
 - [x] Decoder-only Transformer with causal self-attention.
 - [x] UTF-8 byte tokenizer with a fixed 256-token vocabulary.
-- [x] Explicit train/validation split; training fails clearly when the corpus is too small.
+- [x] Explicit train/validation split and small-corpus safeguards.
 - [x] Warmup and cosine learning-rate schedule.
-- [x] Gradient clipping and best-validation checkpoint saving.
-- [x] CSV experiment metrics.
-- [x] Corpus preparation and validation utility.
-- [x] Tests for model shapes, generation, and multilingual tokenizer round trips.
+- [x] Gradient clipping, best-validation checkpoint saving, and CSV training metrics.
+- [x] Corpus preparation utility and dataset documentation.
+- [x] Independent held-out evaluation with mean loss and perplexity.
+- [x] JSON evaluation reports and automated evaluation tests.
+- [ ] Run a baseline experiment on a documented, authorized dataset.
 
-The byte tokenizer can represent any UTF-8 text without an unknown-token error. Its trade-off is longer sequences than a trained subword tokenizer; a subword tokenizer is a future experiment, not a claim of this milestone.
+The byte tokenizer represents UTF-8 text without an unknown-token error. Its trade-off is longer sequences than a trained subword tokenizer.
 
 ## Architecture
 
 ```text
-Authorized UTF-8 corpus
+Authorized training corpus + dataset manifest
         |
         v
-Corpus cleanup and validation
-        |
-        v
-UTF-8 byte tokenizer (256 IDs)
+Corpus cleanup and UTF-8 byte tokenizer
         |
         v
 Train / validation split
         |
         v
-Decoder-only Transformer
+Decoder-only Transformer (random initialization)
         |
-        +---- loss, evaluation, CSV metrics
-        |
-        v
-Best validation checkpoint
+        +---- Training loss and validation loss
         |
         v
-Autoregressive text generation
+Best checkpoint + CSV experiment metrics
+        |
+        v
+Separate held-out evaluation corpus
+        |
+        v
+Mean loss + perplexity + JSON report
 ```
-
-The network uses token embeddings, learned positional embeddings, causal multi-head self-attention, feed-forward blocks, layer normalization, and a language-model output head.
 
 ## Repository layout
 
 ```text
 Cluster-ai/
+├── .github/workflows/tests.yml
 ├── cluster_ai/
 │   ├── __init__.py
+│   ├── evaluation.py
 │   ├── model.py
 │   └── tokenizer.py
-├── configs/
-│   └── small.json
+├── configs/small.json
 ├── data/
 │   ├── README.md
+│   ├── manifest.example.json
 │   └── train.txt
 ├── tests/
+│   ├── test_evaluation.py
 │   └── test_model.py
 ├── .gitignore
+├── evaluate.py
 ├── generate.py
 ├── prepare_data.py
 ├── requirements.txt
@@ -98,15 +101,15 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Prepare data
+### Prepare training data
 
 The included `data/train.txt` is only a tiny smoke-test corpus. For meaningful experiments, prepare a larger authorized text corpus:
 
 ```bash
-python prepare_data.py --input /path/to/authorized_corpus.txt --output data/train.txt
+python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
 ```
 
-The utility normalizes line endings, removes null bytes and blank lines, checks the minimum corpus size, and reports the resulting size. Keep dataset source and license notes with your experiment records.
+Copy `data/manifest.example.json` to a dataset-specific manifest and document the real source and license. Keep held-out evaluation text separate from training text.
 
 ### Train
 
@@ -114,16 +117,13 @@ The utility normalizes line endings, removes null bytes and blank lines, checks 
 python train.py --config configs/small.json
 ```
 
-For a short smoke run:
+For a short pipeline smoke run:
 
 ```bash
 python train.py --config configs/small.json --max-steps 20
 ```
 
-Training writes:
-
-- `artifacts/cluster_ai.pt` — best checkpoint by validation loss.
-- `artifacts/metrics.csv` — train loss, validation loss, and learning rate by evaluation step.
+Training writes `artifacts/cluster_ai.pt` (best checkpoint) and `artifacts/metrics.csv` (training and validation metrics).
 
 ### Generate
 
@@ -131,26 +131,36 @@ Training writes:
 python generate.py --checkpoint artifacts/cluster_ai.pt --prompt "Cluster AI" --tokens 120
 ```
 
-The generated output depends heavily on corpus quality, size, model capacity, and training time. The tiny checked-in corpus is not enough to produce useful general-purpose responses.
+### Evaluate on held-out text
 
-### Test
+Use a separate UTF-8 text file that was not used for training:
+
+```bash
+python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
+```
+
+The command writes `artifacts/evaluation.json` containing mean next-token loss, perplexity, evaluated token count, checkpoint metadata, and device. Perplexity is tokenizer- and dataset-dependent; compare results only under matching conditions.
+
+### Run tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
+GitHub Actions runs the unit tests automatically on pushes and pull requests to `main`.
+
 ## Configuration
 
 Edit `configs/small.json` to change model width, attention heads, layers, context length, batch size, training steps, learning rate, warmup, and evaluation frequency. Keep `n_embd` divisible by `n_head`. Start small and increase settings only after checking available memory.
 
-## Development roadmap
+## Roadmap
 
 - [x] Initial from-scratch Transformer and training pipeline.
 - [x] Fixed-vocabulary multilingual byte tokenizer.
 - [x] Dataset preparation and train/validation safeguards.
 - [x] Reproducible seed, learning-rate schedule, and experiment metrics.
-- [ ] Run and record baseline experiments on a suitable cloud or local machine.
-- [ ] Add a documented dataset manifest and held-out evaluation suite.
+- [x] Held-out evaluation and perplexity reporting.
+- [ ] Run and record a baseline experiment on a documented, authorized dataset.
 - [ ] Compare byte and subword tokenization.
 - [ ] Evaluate model-size and context-length trade-offs.
 - [ ] Export an inference checkpoint for a mobile runtime.
@@ -169,7 +179,7 @@ Edit `configs/small.json` to change model width, attention heads, layers, contex
 - Never commit credentials, private data, or confidential documents.
 - Keep evaluation data separate from training data.
 - Report hardware, model parameters, token count, training steps, and evaluation method.
-- Do not describe a low training loss as proof of intelligence or general capability.
+- Do not describe a low training loss or perplexity score as proof of general intelligence.
 
 ## License
 
