@@ -180,7 +180,7 @@ def main() -> int:
         if part_paths:
             output_path = args.output_dir / f"{language}.txt"
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            with output_path.open("w", encoding="utf-8", newline="\\n") as combined:
+            with output_path.open("w", encoding="utf-8", newline="\n") as combined:
                 for part_path in part_paths:
                     with part_path.open("r", encoding="utf-8") as part:
                         combined.write(part.read())
