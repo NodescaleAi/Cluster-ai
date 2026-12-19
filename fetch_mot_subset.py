@@ -46,6 +46,14 @@ def article_paragraphs(document: object) -> Iterable[str]:
                     yield cleaned
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def download_file(url: str, destination: Path) -> str:
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".part")
@@ -144,16 +152,22 @@ def main() -> int:
         skipped = [asset for asset in matches if asset.get("size", 0) > max_bytes]
         for asset in skipped:
             print(f"SKIP {asset['name']}: {asset['size'] / (1024 * 1024):.1f} MB exceeds limit; raise --max-archive-mb to include it")
+        part_paths = []
+        total_paragraphs = 0
+        total_bytes = 0
         for asset in accepted:
             archive_path = args.cache_dir / release_tag / asset["name"]
             if archive_path.exists() and archive_path.stat().st_size == asset["size"]:
-                digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+                digest = sha256_file(archive_path)
                 print(f"CACHED {asset['name']}")
             else:
                 print(f"Downloading {asset['name']} ({asset['size'] / (1024 * 1024):.1f} MB)...")
                 digest = download_file(asset["browser_download_url"], archive_path)
-            output_path = args.output_dir / f"{language}.txt"
-            count, size = convert_archive(archive_path, language, output_path)
+            part_path = args.output_dir / ".mot_parts" / release_tag / f"{asset['name']}.txt"
+            count, size = convert_archive(archive_path, language, part_path)
+            part_paths.append(part_path)
+            total_paragraphs += count
+            total_bytes += size
             manifest["archives"].append({
                 "name": asset["name"],
                 "url": asset["browser_download_url"],
@@ -161,13 +175,21 @@ def main() -> int:
                 "sha256": digest,
                 "language": language,
             })
-            previous = manifest["outputs"].get(language, {"paragraphs": 0, "utf8_bytes": 0})
+            print(f"Parsed {language}: {count} paragraphs from {asset['name']}")
+
+        if part_paths:
+            output_path = args.output_dir / f"{language}.txt"
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            with output_path.open("w", encoding="utf-8", newline="\\n") as combined:
+                for part_path in part_paths:
+                    with part_path.open("r", encoding="utf-8") as part:
+                        combined.write(part.read())
             manifest["outputs"][language] = {
-                "paragraphs": previous["paragraphs"] + count,
-                "utf8_bytes": previous["utf8_bytes"] + size,
+                "paragraphs": total_paragraphs,
+                "utf8_bytes": total_bytes,
                 "file": str(output_path),
             }
-            print(f"Prepared {language}: {count} paragraphs from {asset['name']}")
+            print(f"Prepared {language}: {total_paragraphs} total paragraphs")
 
     manifest_path = args.output_dir / "mot_manifest.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
