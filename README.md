@@ -122,22 +122,35 @@ The generation limit is only a safety ceiling, not a user-selected answer length
 python chat.py --max-new-tokens 512
 ```
 
-## Conversation dataset
+## Conversation dataset and admission gate (v0.13)
 
-Prepare UTF-8 JSONL with one conversation per line:
+Conversation training data must be rights-cleared and reviewed before formatting. Each JSONL line contains a conversation and its provenance/review metadata:
 
 ```json
-{"messages":[{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4."}]}
-{"messages":[{"role":"user","content":"Explain photosynthesis in detail."},{"role":"assistant","content":"A complete, detailed explanation goes here."}]}
+{"metadata":{"dataset_id":"my-dataset-v1","source":"Contributor-created examples","license":"CC0-1.0","permission_basis":"created_by_contributor","review_status":"approved"},"messages":[{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4."}]}
 ```
 
-Convert it:
+Accepted declared permission bases are `created_by_contributor`, `public_domain`, `license_permits_training`, `written_permission`, and `explicit_informed_consent`. The validator requires a non-empty dataset ID, source, license, permission basis, and approved review status. It also checks message roles, non-empty content, turn order, and exact duplicate conversations.
+
+Run the admission gate before formatting:
 
 ```bash
-python prepare_conversations.py --input /path/to/conversations.jsonl --output data/conversations.txt
+python validate_conversation_dataset.py --input /path/to/conversations.jsonl --output artifacts/conversation_validation.json
 ```
 
-The formatter appends the assistant end marker automatically. Include concise, normal, and detailed examples across target languages.
+For an exploratory audit that includes pending/rejected review states (never use that output as training approval):
+
+```bash
+python validate_conversation_dataset.py --input /path/to/conversations.jsonl --allow-pending-review
+```
+
+Only after the strict validator passes, format the approved file:
+
+```bash
+python prepare_conversations.py --input /path/to/approved_conversations.jsonl --output data/conversations.txt
+```
+
+This is a metadata and structure gate, not legal verification. It cannot independently prove licenses, consent, factuality, privacy, safety, or language identity. Human review remains mandatory. Do not add private chats or personal data without explicit informed permission.
 
 ## Private training files
 
@@ -172,7 +185,7 @@ The repository does not include a useful trained checkpoint or a large training 
 - [x] Add a selective, provenance-aware MOT import pipeline for supported languages.
 - [ ] Approve and acquire a rights-cleared Hindi corpus and other target-language corpora.\n- [ ] Assemble a substantial, licensed corpus for each target language.
 - [ ] Train and evaluate language-by-language.
-- [x] Add a schema and validation gate for human-reviewed multilingual answer-quality benchmarks.
+- [x] Add a schema and validation gate for human-reviewed multilingual answer-quality benchmarks.\n- [x] Add a rights-metadata and structure admission gate for supervised conversation JSONL.
 - [ ] Compare byte tokenizer with multilingual BPE/subword tokenization.
 - [ ] Export a mobile inference checkpoint and benchmark Android runtime.
 
