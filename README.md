@@ -8,11 +8,9 @@ Cluster AI trains a compact decoder-only Transformer from randomly initialized w
 
 ## Multilingual support
 
-The current tokenizer converts UTF-8 text into byte tokens. This allows it to represent text from any Unicode writing system, including Devanagari, Arabic, Bengali, Tamil, Chinese, Cyrillic, Latin, and others, without a fixed character vocabulary.
+The UTF-8 byte tokenizer can represent text from Unicode writing systems including Devanagari, Arabic, Bengali, Tamil, Chinese, Cyrillic, and Latin. Representation is not understanding: useful performance in a language requires enough clean, high-quality training examples in that language. Build coverage progressively and evaluate each language separately.
 
-**Representation is not understanding.** The model will only learn a language well if the training corpus contains enough clean, high-quality examples in that language. "All languages" is not a realistic one-step promise: many languages have limited digital data, multiple scripts, or regional varieties. Build coverage progressively and measure each language separately.
-
-Prepare one authorized UTF-8 file per language, named with a language tag:
+Prepare one authorized UTF-8 file per language:
 
 ```text
 language_data/
@@ -26,29 +24,50 @@ language_data/
   es.txt
 ```
 
-Mix the paragraphs into a training corpus:
+Mix paragraphs into a corpus:
 
 ```bash
 python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt
 ```
 
-The script interleaves paragraphs and adds language labels. It does not translate, verify, or guarantee equal token balance. Review data quantity and quality for every language before training. Use native writing systems and include regional variants when suitable licensed data exists.
+The script interleaves paragraphs and adds language labels. It does not translate text, verify language quality, or guarantee equal token counts.
+
+## Per-language evaluation
+
+Keep held-out text separate from training data, with one file per language:
+
+```text
+held_out/
+  en.txt
+  hi.txt
+  ur.txt
+  ar.txt
+```
+
+After training a checkpoint, run:
+
+```bash
+python evaluate_multilingual.py \
+  --checkpoint artifacts/cluster_ai.pt \
+  --input-dir /path/to/held_out \
+  --output artifacts/multilingual_evaluation.json
+```
+
+The report contains metrics separately for each language. Use the same tokenizer and evaluation protocol when comparing runs. Byte-level perplexity is not a direct measure of answer quality and should not be compared to scores from a different tokenizer. Include human-reviewed sample answers in future language quality evaluations.
 
 ## Automatic reply length
 
-The model is trained to emit `### End:` when its answer is complete. It should learn to end concise replies sooner and detailed explanations later from varied examples in the training data. The chat interface has a maximum-token safety ceiling only; it does not ask the user to choose short or long mode.
+The model is intended to emit `### End:` when its answer is complete. It should learn to end concise replies sooner and detailed explanations later from varied training examples. Start chat with:
 
 ```bash
 python chat.py
 ```
 
-Optional safety ceiling:
+The generation limit is only a safety ceiling, not a user-selected answer length:
 
 ```bash
 python chat.py --max-new-tokens 512
 ```
-
-A longer ceiling does not make answers more knowledgeable. The model must learn both answer quality and when to stop from substantial, authorized training data.
 
 ## Conversation dataset
 
@@ -59,19 +78,19 @@ Prepare UTF-8 JSONL with one conversation per line:
 {"messages":[{"role":"user","content":"Explain photosynthesis in detail."},{"role":"assistant","content":"A complete, detailed explanation goes here."}]}
 ```
 
-Convert it to the role-marked format:
+Convert it:
 
 ```bash
 python prepare_conversations.py --input /path/to/conversations.jsonl --output data/conversations.txt
 ```
 
-The formatter appends the assistant end marker automatically. Include concise, normal, and detailed answers across all target languages. Do not put the end marker in source assistant content.
+The formatter appends the assistant end marker automatically. Include concise, normal, and detailed examples across target languages.
 
 ## Private training files
 
-Raw datasets, processed corpora, conversation JSONL, evaluation text, model checkpoints, and experiment artifacts are excluded by `.gitignore`. The public repository keeps the training code and data-preparation scripts, not the private training content.
+Raw datasets, processed corpora, conversation JSONL, evaluation text, model checkpoints, and experiment artifacts are excluded by `.gitignore`. The public repository keeps code and preparation scripts, not private training content. The previous tiny `data/train.txt` sample was removed from the latest tree; older Git history may still contain it.
 
-The previous tiny `data/train.txt` smoke-test corpus has been removed from the repository. You must provide your own authorized corpus before training. Git history may still contain older versions of a previously committed file; removing it from the latest tree does not erase old Git history or copies already cloned. If a dataset must be confidential, use a private repository or access-controlled storage and consider rewriting history only after making a backup.
+Use only text you created, public-domain material, or datasets whose license permits model training. Do not commit private conversations, personal data, passwords, secrets, or credentials. Keep held-out evaluation data separate. Do not automatically collect user chats for training; feedback must be explicitly opted into and reviewed.
 
 ## Quick start (Linux)
 
@@ -83,34 +102,23 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 python -m unittest discover -s tests -v
-```
-
-Prepare a corpus first. For multilingual training:
-
-```bash
 python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt
 python train.py --config configs/small.json
 python chat.py
 ```
 
-For a single language, use `prepare_data.py`. For conversational data, use `prepare_conversations.py`. Keep held-out evaluation material separate from training data.
-
-## Responsible data and evaluation
-
-Use only text you created, public-domain material, or datasets whose license permits model training. Keep a private manifest recording source, license, language, collection date, and preprocessing. Do not commit private conversations, personal data, passwords, secrets, or credentials. Do not automatically collect user chats for training; feedback must be explicitly opted into and reviewed.
-
-Evaluate quality separately for each language and script. Track data volume, validation loss, and held-out examples per language; an overall score can hide weak performance in low-resource languages.
+The repository does not include a useful trained checkpoint or a large training corpus yet. A small smoke test is not enough to create a capable assistant.
 
 ## Roadmap
 
 - [x] From-scratch decoder-only Transformer.
-- [x] UTF-8 byte tokenizer that can represent multilingual Unicode text.
-- [x] Training, validation, and held-out evaluation pipeline.
+- [x] UTF-8 byte tokenizer and multilingual corpus preparation.
+- [x] Training, validation, and held-out evaluation.
 - [x] Multi-turn conversation preparation and learned end marker.
-- [x] Multilingual corpus preparation utility.
-- [x] Ignore private datasets and model artifacts in Git.
+- [x] Per-language held-out evaluation report.
 - [ ] Assemble a substantial, licensed corpus for each target language.
 - [ ] Train and evaluate language-by-language.
+- [ ] Add human-reviewed multilingual answer-quality benchmarks.
 - [ ] Compare byte tokenizer with multilingual BPE/subword tokenization.
 - [ ] Export a mobile inference checkpoint and benchmark Android runtime.
 
