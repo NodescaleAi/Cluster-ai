@@ -1,13 +1,25 @@
-# Training data
+# Training and evaluation data
 
-Place a UTF-8 plain-text corpus at `data/train.txt`.
+Keep training and evaluation corpora separate. Never evaluate on the same text used to optimize model weights.
 
-For a separate source file, run:
+## Dataset manifest
+
+Copy `manifest.example.json` to a new manifest for each dataset and replace every placeholder. Record the source, license, collection date, languages, and preprocessing steps. Set `approved_for_training` to true only after checking that the source and license permit the intended use.
+
+## Preparing a corpus
 
 ```bash
-python prepare_data.py --input /path/to/authorized_corpus.txt --output data/train.txt
+python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
 ```
 
-Use only text you are authorized to use (for example, your own writing or appropriately licensed/public-domain material). Keep a note of each dataset's source, license, collection date, and preprocessing steps in your experiment notes. Do not commit private, confidential, or personal data.
+The checked-in `train.txt` is a tiny smoke-test sample only. It is not a meaningful training dataset.
 
-The checked-in `train.txt` is a tiny smoke-test sample, not a meaningful language-model training dataset. The training script keeps the final portion of the corpus for validation and stops with an error if either split is too small for the configured context length.
+## Evaluating a checkpoint
+
+Keep held-out evaluation text outside the training corpus, then run:
+
+```bash
+python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
+```
+
+The command writes a JSON report under `artifacts/evaluation.json`. Perplexity depends on tokenizer and dataset; compare runs only when the evaluation corpus and tokenization are identical.
