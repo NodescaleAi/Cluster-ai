@@ -24,6 +24,14 @@ language_data/
   es.txt
 ```
 
+Audit the source files before mixing them:
+
+```bash
+python audit_multilingual_data.py --input-dir /path/to/language_data --output artifacts/data_audit.json
+```
+
+The audit reports per-language paragraph and UTF-8 byte counts, very short paragraphs, exact duplicates, and large size imbalances. It does not detect the actual language, assess factual quality, or verify licenses. Review warnings and balance the source data before training.
+
 Mix paragraphs into a corpus:
 
 ```bash
