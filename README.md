@@ -80,6 +80,16 @@ python evaluate_multilingual.py \
 
 The report contains metrics separately for each language. Use the same tokenizer and evaluation protocol when comparing runs. Byte-level perplexity is not a direct measure of answer quality and should not be compared to scores from a different tokenizer. Include human-reviewed sample answers in future language quality evaluations.
 
+## First real pretraining run (v0.12)
+
+A GitHub Actions workflow now performs a real CPU training run from random initialization using selected MOT text (not a pretrained model). The default starter languages are Bangla (`ben`) and Urdu (`urd`); MOT does not provide Hindi. This is **pretraining on news text**, not assistant instruction tuning, so it is not expected to behave like a capable chatbot yet.
+
+The workflow downloads selected source archives at run time, audits them, mixes their paragraphs, performs optimizer updates, and uploads the final checkpoint, best-validation checkpoint, metrics, audit, and provenance manifest as a short-lived Actions artifact. Raw corpora are not committed to Git. The artifact is retained for 14 days; download it from the workflow run's **Artifacts** section and keep it private if you do not want to distribute the model.
+
+The first run is intentionally a small CPU baseline (1,500 optimizer steps, 2-layer / 64-dimensional model). It proves end-to-end data acquisition and weight updates; it is not a production model or evidence of multilingual conversational ability. Increase training only after inspecting the corpus audit and loss curve. Do not interpret a falling training loss alone as language quality.
+
+Run it from **GitHub → Actions → Cluster AI starter pretraining → Run workflow**. Defaults are `ben,urd`, 350 MB maximum per archive, and 1,500 steps. You can change these inputs, but keep the first run modest. Hindi must wait for a separately rights-cleared Hindi source.
+
 ## Human-reviewed multilingual answer benchmarks
 
 Model quality must be measured separately from training loss. Keep one JSONL record per evaluation task, with a language tag, prompt, reference answer, scoring rubric, source/license attribution, and review status. See [benchmarks/README.md](benchmarks/README.md) for the schema.
