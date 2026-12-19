@@ -35,3 +35,7 @@ data/manifest.*.json
 # Local multilingual source material
 language_data/
 held_out/
+
+# Human-reviewed evaluation benchmarks (keep local)
+benchmarks/*.jsonl
+benchmarks/private/
