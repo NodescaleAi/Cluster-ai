@@ -11,15 +11,20 @@ from cluster_ai.tokenizer import ByteTokenizer
 
 
 def build_prompt(messages, tokenizer, block_size):
-    """Keep the newest messages that fit the model context window."""
+    """Keep newest turns that fit; truncate an oversized latest user prompt."""
     working = list(messages)
-    while working:
+    while len(working) > 1:
         prompt = format_messages(working, add_assistant_prefix=True)
         token_ids = tokenizer.encode(prompt)
         if len(token_ids) <= block_size:
             return token_ids
         working.pop(0)
-    return tokenizer.encode("### Assistant:")[-block_size:]
+
+    prompt = format_messages(working, add_assistant_prefix=True)
+    token_ids = tokenizer.encode(prompt)
+    if len(token_ids) > block_size:
+        token_ids = token_ids[-block_size:]
+    return token_ids
 
 
 def main() -> None:
@@ -73,8 +78,7 @@ def main() -> None:
 
         # Slice token IDs, not decoded characters: UTF-8 characters can span bytes.
         generated_ids = output[len(input_ids):]
-        raw_response = tokenizer.decode(generated_ids)
-        response = extract_assistant_reply(raw_response)
+        response = extract_assistant_reply(tokenizer.decode(generated_ids))
         print(f"Cluster AI: {response}")
         if response:
             history.append({"role": "assistant", "content": response})
