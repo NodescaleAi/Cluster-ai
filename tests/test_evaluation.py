@@ -16,7 +16,7 @@ class EvaluationTests(unittest.TestCase):
 
     def test_evaluation_returns_finite_metrics(self):
         report = evaluate_text(self.model, self.tokenizer, "Cluster AI evaluation text.")
-        self.assertGreater(report["tokens_evaluated"], 0)
+        self.assertEqual(report["tokens_evaluated"], len("Cluster AI evaluation text.".encode("utf-8")) - 1)
         self.assertTrue(torch.isfinite(torch.tensor(report["mean_loss"])))
         self.assertGreater(report["perplexity"], 0)
 
