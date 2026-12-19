@@ -27,7 +27,8 @@ class CausalSelfAttention(nn.Module):
             torch.ones(seq_len, seq_len, device=x.device, dtype=torch.bool), diagonal=1
         )
         attended = F.scaled_dot_product_attention(
-            q, k, v, attn_mask=~mask, dropout_p=self.attn_dropout.p if self.training else 0.0
+            q, k, v, attn_mask=~mask,
+            dropout_p=self.attn_dropout.p if self.training else 0.0,
         )
         attended = attended.transpose(1, 2).contiguous().view(batch, seq_len, channels)
         return self.resid_dropout(self.proj(attended))
@@ -87,7 +88,7 @@ class ClusterLanguageModel(nn.Module):
     def forward(
         self, idx: torch.Tensor, targets: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
-        batch, seq_len = idx.shape
+        _, seq_len = idx.shape
         if seq_len > self.block_size:
             raise ValueError(f"Sequence length {seq_len} exceeds block_size {self.block_size}.")
         positions = torch.arange(seq_len, device=idx.device)
@@ -99,14 +100,44 @@ class ClusterLanguageModel(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, idx: torch.Tensor, max_new_tokens: int, temperature: float = 1.0) -> torch.Tensor:
+    def generate(
+        self,
+        idx: torch.Tensor,
+        max_new_tokens: int,
+        temperature: float = 1.0,
+        top_k: int | None = 40,
+        repetition_penalty: float = 1.08,
+    ) -> torch.Tensor:
+        """Sample tokens with optional top-k filtering and repetition penalty."""
         if temperature <= 0:
             raise ValueError("temperature must be greater than zero.")
+        if max_new_tokens < 0:
+            raise ValueError("max_new_tokens must be zero or greater.")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be positive or None.")
+        if repetition_penalty < 1.0:
+            raise ValueError("repetition_penalty must be at least 1.0.")
+
         self.eval()
         for _ in range(max_new_tokens):
             context = idx[:, -self.block_size:]
             logits, _ = self(context)
-            next_logits = logits[:, -1, :] / temperature
+            next_logits = logits[:, -1, :].clone()
+
+            if repetition_penalty > 1.0:
+                recent = idx[:, -min(idx.size(1), 64):]
+                for batch_index in range(recent.size(0)):
+                    seen = torch.unique(recent[batch_index])
+                    values = next_logits[batch_index, seen]
+                    next_logits[batch_index, seen] = torch.where(
+                        values > 0, values / repetition_penalty, values * repetition_penalty
+                    )
+
+            next_logits = next_logits / temperature
+            if top_k is not None and top_k < next_logits.size(-1):
+                threshold = torch.topk(next_logits, top_k, dim=-1).values[:, -1, None]
+                next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
+
             probabilities = F.softmax(next_logits, dim=-1)
             next_token = torch.multinomial(probabilities, num_samples=1)
             idx = torch.cat((idx, next_token), dim=1)
