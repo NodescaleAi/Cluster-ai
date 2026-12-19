@@ -39,3 +39,6 @@ held_out/
 # Human-reviewed evaluation benchmarks (keep local)
 benchmarks/*.jsonl
 benchmarks/private/
+
+# Private supervised fine-tuning splits and manifests
+data/sft/
