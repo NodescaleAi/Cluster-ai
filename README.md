@@ -80,6 +80,24 @@ python evaluate_multilingual.py \
 
 The report contains metrics separately for each language. Use the same tokenizer and evaluation protocol when comparing runs. Byte-level perplexity is not a direct measure of answer quality and should not be compared to scores from a different tokenizer. Include human-reviewed sample answers in future language quality evaluations.
 
+## Human-reviewed multilingual answer benchmarks
+
+Model quality must be measured separately from training loss. Keep one JSONL record per evaluation task, with a language tag, prompt, reference answer, scoring rubric, source/license attribution, and review status. See [benchmarks/README.md](benchmarks/README.md) for the schema.
+
+Validate a benchmark file:
+
+```bash
+python validate_multilingual_benchmark.py --input /path/to/benchmark.jsonl --output artifacts/benchmark_summary.json
+```
+
+Before treating it as a gold evaluation set, require every item to be approved by a human reviewer:
+
+```bash
+python validate_multilingual_benchmark.py --input /path/to/benchmark.jsonl --require-approved
+```
+
+The validator checks structure, duplicate IDs, language tags, attribution fields, and review status. It cannot establish factual correctness or independently verify dataset licenses. Benchmark files stay separate from training data and are excluded from Git.
+
 ## Automatic reply length
 
 The model is intended to emit `### End:` when its answer is complete. It should learn to end concise replies sooner and detailed explanations later from varied training examples. Start chat with:
@@ -142,9 +160,9 @@ The repository does not include a useful trained checkpoint or a large training 
 - [x] Multi-turn conversation preparation and learned end marker.
 - [x] Per-language held-out evaluation report.
 - [x] Add a selective, provenance-aware MOT import pipeline for supported languages.
-- [ ] Assemble a substantial, licensed corpus for each target language.
+- [ ] Approve and acquire a rights-cleared Hindi corpus and other target-language corpora.\n- [ ] Assemble a substantial, licensed corpus for each target language.
 - [ ] Train and evaluate language-by-language.
-- [ ] Add human-reviewed multilingual answer-quality benchmarks.
+- [x] Add a schema and validation gate for human-reviewed multilingual answer-quality benchmarks.
 - [ ] Compare byte tokenizer with multilingual BPE/subword tokenization.
 - [ ] Export a mobile inference checkpoint and benchmark Android runtime.
 
