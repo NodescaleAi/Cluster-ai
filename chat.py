@@ -1,12 +1,25 @@
-"""Interactive terminal chat with a trained Cluster AI checkpoint."""
+"""Interactive multi-turn terminal chat with a trained Cluster AI checkpoint."""
 
 import argparse
 from pathlib import Path
 
 import torch
 
+from cluster_ai.conversation import extract_assistant_reply, format_messages
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
+
+
+def build_prompt(messages, tokenizer, block_size):
+    """Keep the newest messages that fit the model context window."""
+    working = list(messages)
+    while working:
+        prompt = format_messages(working, add_assistant_prefix=True)
+        token_ids = tokenizer.encode(prompt)
+        if len(token_ids) <= block_size:
+            return token_ids
+        working.pop(0)
+    return tokenizer.encode("### Assistant:")[-block_size:]
 
 
 def main() -> None:
@@ -35,31 +48,36 @@ def main() -> None:
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
+    history = []
     print("Cluster AI terminal test")
     print(f"Device: {device} | checkpoint step: {checkpoint.get('step', 'unknown')}")
     print("Experimental model: responses may be incoherent. Type /exit to quit.")
 
     while True:
         try:
-            prompt = input("\nYou: ").strip()
+            user_text = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             break
-        if prompt.lower() in {"/exit", "/quit"}:
+        if user_text.lower() in {"/exit", "/quit"}:
             print("Goodbye.")
             break
-        if not prompt:
+        if not user_text:
             continue
 
-        context = torch.tensor(
-            [tokenizer.encode(prompt)], dtype=torch.long, device=device
-        )
+        history.append({"role": "user", "content": user_text})
+        input_ids = build_prompt(history, tokenizer, model.block_size)
+        context = torch.tensor([input_ids], dtype=torch.long, device=device)
         with torch.inference_mode():
-            output = model.generate(
-                context, args.max_new_tokens, args.temperature
-            )[0].tolist()
-        response = tokenizer.decode(output)[len(prompt):]
+            output = model.generate(context, args.max_new_tokens, args.temperature)[0].tolist()
+
+        # Slice token IDs, not decoded characters: UTF-8 characters can span bytes.
+        generated_ids = output[len(input_ids):]
+        raw_response = tokenizer.decode(generated_ids)
+        response = extract_assistant_reply(raw_response)
         print(f"Cluster AI: {response}")
+        if response:
+            history.append({"role": "assistant", "content": response})
 
 
 if __name__ == "__main__":
