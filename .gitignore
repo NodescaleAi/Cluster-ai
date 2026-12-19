@@ -31,3 +31,7 @@ data/*.jsonl
 data/*_manifest.json
 data/manifest.*.json
 !data/manifest.example.json
+
+# Local multilingual source material
+language_data/
+held_out/
