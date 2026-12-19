@@ -59,6 +59,8 @@ class ModelTests(unittest.TestCase):
             self.model.generate(prompt, max_new_tokens=1, top_k=0)
         with self.assertRaises(ValueError):
             self.model.generate(prompt, max_new_tokens=1, repetition_penalty=0.5)
+        with self.assertRaises(ValueError):
+            self.model.generate(prompt, max_new_tokens=1, stop_sequences=[[]])
 
 
 if __name__ == "__main__":
