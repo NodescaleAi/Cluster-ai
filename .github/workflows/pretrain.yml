@@ -1,0 +1,95 @@
+name: Cluster AI starter pretraining
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: MOT language codes (MOT does not include Hindi)
+        required: true
+        default: "ben,urd"
+        type: string
+      max_archive_mb:
+        description: Maximum size per MOT archive in MB
+        required: true
+        default: "350"
+        type: string
+      train_steps:
+        description: Optimizer steps for this starter run
+        required: true
+        default: "1500"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pretrain.yml"
+      - "configs/mot_cpu.json"
+      - "train.py"
+      - "fetch_mot_subset.py"
+      - "prepare_multilingual_data.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-ai-starter-pretraining
+  cancel-in-progress: false
+
+jobs:
+  pretrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      LANGUAGES: ${{ inputs.languages || 'ben,urd' }}
+      MAX_ARCHIVE_MB: ${{ inputs.max_archive_mb || '350' }}
+      TRAIN_STEPS: ${{ inputs.train_steps || '1500' }}
+    steps:
+      - name: Check out Cluster AI
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install CPU-only PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+
+      - name: Download selected licensed MOT language archives
+        run: |
+          python fetch_mot_subset.py \
+            --languages "$LANGUAGES" \
+            --max-archive-mb "$MAX_ARCHIVE_MB" \
+            --output-dir language_data \
+            --cache-dir data/raw/mot
+
+      - name: Audit imported language data
+        run: |
+          python audit_multilingual_data.py \
+            --input-dir language_data \
+            --output artifacts/mot_audit.json
+
+      - name: Build mixed multilingual corpus
+        run: |
+          python prepare_multilingual_data.py \
+            --input-dir language_data \
+            --output data/train.txt \
+            --min-bytes-per-language 1000
+
+      - name: Train Cluster AI from random initialization
+        run: python train.py --config configs/mot_cpu.json --max-steps "$TRAIN_STEPS"
+
+      - name: Upload training outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-ai-mot-pretraining-${{ github.run_id }}
+          path: |
+            artifacts/cluster_ai.pt
+            artifacts/cluster_ai_best.pt
+            artifacts/metrics.csv
+            artifacts/mot_audit.json
+            language_data/mot_manifest.json
+          if-no-files-found: error
+          retention-days: 14
