@@ -1,0 +1,18 @@
+{
+  "dataset_name": "REPLACE_WITH_DATASET_NAME",
+  "version": "1.0",
+  "source": "REPLACE_WITH_SOURCE_URL_OR_ORIGIN",
+  "license": "REPLACE_WITH_LICENSE_IDENTIFIER",
+  "license_url": "REPLACE_WITH_LICENSE_URL",
+  "collected_on": "YYYY-MM-DD",
+  "language": ["en"],
+  "用途": "Replace this example with a clear description of the dataset contents and intended use.",
+  "preprocessing": [
+    "UTF-8 decoding",
+    "Line-ending normalization",
+    "Blank-line removal"
+  ],
+  "contains_personal_data": false,
+  "approved_for_training": false,
+  "notes": "Do not mark approved_for_training true until source permissions and license terms have been reviewed."
+}
