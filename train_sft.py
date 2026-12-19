@@ -1,0 +1,270 @@
+"""Assistant-token-masked supervised fine-tuning for Cluster AI's own checkpoint.
+
+Prompt bytes are context only. Loss is computed only on assistant content and
+its learned end marker. This script never downloads or loads a third-party model.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import random
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+
+from cluster_ai.conversation import END_MARKER, ROLE_MARKERS
+from cluster_ai.model import ClusterLanguageModel
+from cluster_ai.tokenizer import ByteTokenizer
+
+
+def encode_record(record: dict, tokenizer: ByteTokenizer) -> tuple[list[int], list[bool]]:
+    """Serialize one conversation and mark only assistant reply bytes as targets."""
+    pieces: list[tuple[str, bool]] = []
+    for message in record["messages"]:
+        role = message["role"]
+        content = message["content"].strip()
+        pieces.append((ROLE_MARKERS[role] + "\n", False))
+        pieces.append((content, role == "assistant"))
+        if role == "assistant":
+            pieces.append(("\n" + END_MARKER, True))
+        pieces.append(("\n", False))
+    text_parts: list[int] = []
+    mask: list[bool] = []
+    for text, is_target in pieces:
+        encoded = tokenizer.encode(text)
+        text_parts.extend(encoded)
+        mask.extend([is_target] * len(encoded))
+    return text_parts, mask
+
+
+def make_windows(records: list[dict], tokenizer: ByteTokenizer, block_size: int):
+    """Create independent fixed-size next-token windows; never cross conversations."""
+    if block_size < 2:
+        raise ValueError("block_size must be at least 2")
+    windows = []
+    for record_index, record in enumerate(records):
+        tokens, target_mask = encode_record(record, tokenizer)
+        if len(tokens) < 2:
+            continue
+        for start in range(0, len(tokens) - 1, block_size):
+            end = min(start + block_size + 1, len(tokens))
+            if end - start < 2:
+                continue
+            x = tokens[start:end - 1]
+            labels = [
+                tokens[position] if target_mask[position] else -100
+                for position in range(start + 1, end)
+            ]
+            if not any(label != -100 for label in labels):
+                continue
+            pad = block_size - len(x)
+            if pad > 0:
+                x.extend([0] * pad)
+                labels.extend([-100] * pad)
+            windows.append((x, labels, record_index))
+    if not windows:
+        raise ValueError("No assistant target tokens found in the supplied conversations.")
+    return windows
+
+
+def load_records(path: Path) -> list[dict]:
+    from validate_conversation_dataset import validate_record
+
+    records = []
+    seen = set()
+    for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            record = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
+        errors, digest = validate_record(record, require_approved=True)
+        if errors:
+            raise ValueError(f"{path}:{line_number}: " + "; ".join(errors))
+        if digest in seen:
+            raise ValueError(f"{path}:{line_number}: duplicate conversation")
+        seen.add(digest)
+        records.append(record)
+    if not records:
+        raise ValueError(f"No approved conversations found in {path}")
+    return records
+
+
+def batch_from_windows(windows, indices, device):
+    x = torch.tensor([windows[i][0] for i in indices], dtype=torch.long, device=device)
+    y = torch.tensor([windows[i][1] for i in indices], dtype=torch.long, device=device)
+    return x, y
+
+
+@torch.no_grad()
+def evaluate(model, windows, batch_size: int, device) -> tuple[float, int]:
+    model.eval()
+    total_loss = 0.0
+    total_targets = 0
+    for start in range(0, len(windows), batch_size):
+        indices = list(range(start, min(start + batch_size, len(windows))))
+        x, y = batch_from_windows(windows, indices, device)
+        logits, _ = model(x)
+        count = int((y != -100).sum().item())
+        if count == 0:
+            continue
+        loss_sum = F.cross_entropy(
+            logits.reshape(-1, logits.size(-1)), y.reshape(-1),
+            ignore_index=-100, reduction="sum",
+        )
+        total_loss += float(loss_sum.item())
+        total_targets += count
+    model.train()
+    if total_targets == 0:
+        raise ValueError("Validation split contains no assistant target tokens.")
+    return total_loss / total_targets, total_targets
+
+
+def run_training(args) -> dict:
+    config = json.loads(args.config.read_text(encoding="utf-8"))
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
+
+    checkpoint = torch.load(args.init_checkpoint, map_location="cpu", weights_only=True)
+    model_config = checkpoint["model_config"]
+    tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
+    if model_config["vocab_size"] != tokenizer.vocab_size:
+        raise ValueError("Checkpoint tokenizer vocabulary does not match model configuration.")
+    model = ClusterLanguageModel(**model_config)
+    model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+    model.to(device)
+
+    train_records = load_records(args.train)
+    validation_records = load_records(args.validation)
+    train_windows = make_windows(train_records, tokenizer, int(model_config["block_size"]))
+    validation_windows = make_windows(validation_records, tokenizer, int(model_config["block_size"]))
+
+    batch_size = int(config.get("batch_size", 4))
+    steps = int(args.max_steps or config.get("max_steps", 100))
+    learning_rate = float(config.get("learning_rate", 1e-4))
+    weight_decay = float(config.get("weight_decay", 0.01))
+    grad_clip = float(config.get("grad_clip", 1.0))
+    eval_interval = max(1, int(config.get("eval_interval", 25)))
+    if batch_size < 1 or steps < 1 or learning_rate <= 0:
+        raise ValueError("batch_size, max_steps, and learning_rate must be positive.")
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+    output = args.output_dir
+    output.mkdir(parents=True, exist_ok=True)
+    metrics_path = output / "sft_metrics.csv"
+    best_validation = math.inf
+    final_train_loss = math.nan
+
+    with metrics_path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["step", "train_loss", "validation_loss", "validation_target_tokens"])
+        writer.writeheader()
+        for step in range(steps):
+            indices = [random.randrange(len(train_windows)) for _ in range(batch_size)]
+            x, y = batch_from_windows(train_windows, indices, device)
+            model.train()
+            _, loss = model(x, y)
+            if loss is None or not torch.isfinite(loss):
+                raise RuntimeError("Non-finite supervised training loss.")
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            optimizer.step()
+            final_train_loss = float(loss.item())
+
+            if step % eval_interval == 0 or step == steps - 1:
+                val_loss, target_tokens = evaluate(model, validation_windows, batch_size, device)
+                writer.writerow({
+                    "step": step, "train_loss": final_train_loss,
+                    "validation_loss": val_loss, "validation_target_tokens": target_tokens,
+                })
+                stream.flush()
+                print(f"step {step + 1}/{steps} train_loss={final_train_loss:.4f} validation_loss={val_loss:.4f} targets={target_tokens}")
+                if val_loss < best_validation:
+                    best_validation = val_loss
+                    saved = dict(checkpoint)
+                    saved.update({
+                        "model_state_dict": model.state_dict(),
+                        "validation_loss": val_loss,
+                        "sft": {
+                            "stage": "assistant_token_masked_supervised_finetuning",
+                            "optimizer_steps_completed": step + 1,
+                            "train_conversations": len(train_records),
+                            "validation_conversations": len(validation_records),
+                            "train_windows": len(train_windows),
+                            "validation_windows": len(validation_windows),
+                            "validation_target_tokens": target_tokens,
+                            "base_checkpoint": str(args.init_checkpoint),
+                            "training_config": config,
+                        },
+                    })
+                    temporary = output / "cluster_ai_sft_best.tmp.pt"
+                    torch.save(saved, temporary)
+                    temporary.replace(output / "cluster_ai_sft_best.pt")
+
+    final = dict(checkpoint)
+    final.update({
+        "model_state_dict": model.state_dict(),
+        "validation_loss": best_validation,
+        "sft": {
+            "stage": "assistant_token_masked_supervised_finetuning",
+            "optimizer_steps_completed": steps,
+            "final_train_loss": final_train_loss,
+            "best_validation_loss": best_validation,
+            "train_conversations": len(train_records),
+            "validation_conversations": len(validation_records),
+            "train_windows": len(train_windows),
+            "validation_windows": len(validation_windows),
+            "base_checkpoint": str(args.init_checkpoint),
+            "training_config": config,
+        },
+    })
+    temporary = output / "cluster_ai_sft.tmp.pt"
+    torch.save(final, temporary)
+    temporary.replace(output / "cluster_ai_sft.pt")
+    report = {
+        "status": "training_completed",
+        "base_checkpoint": str(args.init_checkpoint),
+        "optimizer_steps_completed": steps,
+        "train_conversations": len(train_records),
+        "validation_conversations": len(validation_records),
+        "train_windows": len(train_windows),
+        "validation_windows": len(validation_windows),
+        "final_train_loss": final_train_loss,
+        "best_validation_loss": best_validation,
+        "checkpoint": str(output / "cluster_ai_sft.pt"),
+        "best_checkpoint": str(output / "cluster_ai_sft_best.pt"),
+        "metrics": str(metrics_path),
+        "note": "This reports optimization metrics only; it does not establish useful assistant quality.",
+    }
+    (output / "sft_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--init-checkpoint", type=Path, required=True)
+    parser.add_argument("--train", type=Path, required=True)
+    parser.add_argument("--validation", type=Path, required=True)
+    parser.add_argument("--config", type=Path, default=Path("configs/sft_cpu.json"))
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/sft"))
+    parser.add_argument("--max-steps", type=int)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--cpu", action="store_true")
+    args = parser.parse_args()
+    for path in (args.init_checkpoint, args.train, args.validation, args.config):
+        if not path.is_file():
+            parser.error(f"Required file does not exist: {path}")
+    try:
+        report = run_training(args)
+    except (OSError, UnicodeError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
