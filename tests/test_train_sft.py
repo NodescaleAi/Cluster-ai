@@ -1,0 +1,97 @@
+import json
+import tempfile
+import unittest
+from argparse import Namespace
+from pathlib import Path
+
+import torch
+
+from cluster_ai.model import ClusterLanguageModel
+from cluster_ai.tokenizer import ByteTokenizer
+from train_sft import encode_record, make_windows, run_training
+
+
+def approved_record(index):
+    return {
+        "metadata": {
+            "dataset_id": "sft-test-v1",
+            "source": "Locally authored unit-test fixture",
+            "license": "CC0-1.0",
+            "permission_basis": "created_by_contributor",
+            "review_status": "approved",
+        },
+        "messages": [
+            {"role": "user", "content": f"Question {index}?"},
+            {"role": "assistant", "content": f"Answer {index}."},
+        ],
+    }
+
+
+class SFTTrainingTests(unittest.TestCase):
+    def test_only_assistant_content_and_end_marker_are_targets(self):
+        record = approved_record(1)
+        tokenizer = ByteTokenizer()
+        tokens, mask = encode_record(record, tokenizer)
+        decoded = tokenizer.decode(tokens)
+        user_start = decoded.index("Question 1?")
+        assistant_start = decoded.index("Answer 1.")
+        end_start = decoded.index("### End:")
+        self.assertFalse(any(mask[user_start:user_start + len("Question 1?")]))
+        self.assertTrue(all(mask[assistant_start:assistant_start + len("Answer 1.")]))
+        self.assertTrue(all(mask[end_start:end_start + len("### End:")]))
+        self.assertFalse(any(mask[:user_start]))
+
+    def test_windows_have_targets_and_do_not_exceed_block_size(self):
+        windows = make_windows([approved_record(2)], ByteTokenizer(), 16)
+        self.assertTrue(windows)
+        for x, labels, _ in windows:
+            self.assertEqual(len(x), 16)
+            self.assertEqual(len(labels), 16)
+            self.assertTrue(any(value != -100 for value in labels))
+
+    def test_runs_tiny_cpu_sft_and_saves_updated_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model_config = {
+                "vocab_size": 256, "block_size": 64, "n_embd": 8,
+                "n_head": 2, "n_layer": 1, "dropout": 0.0,
+            }
+            model = ClusterLanguageModel(**model_config)
+            base_path = root / "base.pt"
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": model_config,
+                "tokenizer": ByteTokenizer().to_dict(),
+                "validation_loss": 5.0,
+                "parameter_count": sum(p.numel() for p in model.parameters()),
+                "optimizer_steps_completed": 12,
+            }, base_path)
+
+            train_path = root / "train.jsonl"
+            validation_path = root / "validation.jsonl"
+            train_path.write_text("".join(json.dumps(approved_record(i)) + "\n" for i in range(4)), encoding="utf-8")
+            validation_path.write_text("".join(json.dumps(approved_record(i + 10)) + "\n" for i in range(2)), encoding="utf-8")
+            config_path = root / "sft.json"
+            config_path.write_text(json.dumps({
+                "batch_size": 2, "max_steps": 2, "learning_rate": 0.0001,
+                "weight_decay": 0.0, "grad_clip": 1.0, "eval_interval": 1,
+            }), encoding="utf-8")
+            output = root / "output"
+            args = Namespace(
+                config=config_path, init_checkpoint=base_path, train=train_path,
+                validation=validation_path, output_dir=output, max_steps=None,
+                seed=9, cpu=True,
+            )
+            report = run_training(args)
+            self.assertEqual(report["optimizer_steps_completed"], 2)
+            self.assertTrue((output / "cluster_ai_sft.pt").is_file())
+            self.assertTrue((output / "cluster_ai_sft_best.pt").is_file())
+            self.assertTrue((output / "sft_metrics.csv").is_file())
+            saved = torch.load(output / "cluster_ai_sft.pt", map_location="cpu", weights_only=True)
+            self.assertEqual(saved["sft"]["stage"], "assistant_token_masked_supervised_finetuning")
+            self.assertEqual(saved["sft"]["optimizer_steps_completed"], 2)
+            self.assertTrue(torch.isfinite(torch.tensor(saved["sft"]["best_validation_loss"])))
+
+
+if __name__ == "__main__":
+    unittest.main()
