@@ -2,55 +2,58 @@
 
 **An independent, from-scratch language-model research project by NodeScaleAI.**
 
-Cluster AI is an experimental small-language-model project. Its first milestone is a compact decoder-only Transformer trained from randomly initialized weights on text prepared by the project. It does **not** load Qwen, Llama, Gemma, or another pretrained model.
+Cluster AI is an experimental small-language-model project. It trains a compact decoder-only Transformer from randomly initialized weights. It does **not** load Qwen, Llama, Gemma, or another pretrained model.
 
-> **Project status:** Early research prototype. The training and inference pipeline is the starting point; no production-ready assistant, mobile app, or pretrained checkpoint is included yet.
+> **Status:** Research prototype. The repository contains a starter training and inference pipeline. It does not yet contain a production-ready assistant, Android app, or a useful pretrained checkpoint.
 
-## Goals
+## Project principles
 
-- Build and understand a small language model from the fundamentals.
-- Train the model from scratch using a transparent, reproducible pipeline.
-- Keep the first model small enough for practical experiments on modest cloud hardware.
-- Support CPU and CUDA training where PyTorch is available.
-- Keep Android integration separate from model training so mobile devices are not required to train the model.
-- Publish clear experiments, limitations, and evaluation results.
+- Train model weights from scratch and document the process.
+- Prefer reproducible experiments and honest evaluation over unsupported capability claims.
+- Support CPU and CUDA environments through PyTorch.
+- Keep cloud training separate from the planned Android inference app.
+- Use only appropriately licensed or authorized training data.
 
-## Current milestone
+## Current milestone: training foundations
 
-The initial codebase provides:
+- [x] Decoder-only Transformer with causal self-attention.
+- [x] UTF-8 byte tokenizer with a fixed 256-token vocabulary.
+- [x] Explicit train/validation split; training fails clearly when the corpus is too small.
+- [x] Warmup and cosine learning-rate schedule.
+- [x] Gradient clipping and best-validation checkpoint saving.
+- [x] CSV experiment metrics.
+- [x] Corpus preparation and validation utility.
+- [x] Tests for model shapes, generation, and multilingual tokenizer round trips.
 
-- A character-level tokenizer built from the training corpus.
-- A compact decoder-only Transformer with causal self-attention.
-- A training loop with validation loss, gradient clipping, and checkpoint saving.
-- Text generation from a saved checkpoint.
-- A tiny sample corpus for smoke-testing the pipeline.
-
-The sample corpus is only test data. It is not enough to create a useful general-purpose language model.
+The byte tokenizer can represent any UTF-8 text without an unknown-token error. Its trade-off is longer sequences than a trained subword tokenizer; a subword tokenizer is a future experiment, not a claim of this milestone.
 
 ## Architecture
 
 ```text
-Text corpus
-    |
-    v
-Character tokenizer
-    |
-    v
-Token ID sequences
-    |
-    v
+Authorized UTF-8 corpus
+        |
+        v
+Corpus cleanup and validation
+        |
+        v
+UTF-8 byte tokenizer (256 IDs)
+        |
+        v
+Train / validation split
+        |
+        v
 Decoder-only Transformer
-    |
-    +---- Training + validation
-    |
-    v
-Checkpoint (model weights + vocabulary + config)
-    |
-    v
+        |
+        +---- loss, evaluation, CSV metrics
+        |
+        v
+Best validation checkpoint
+        |
+        v
 Autoregressive text generation
 ```
 
-The first model uses token embeddings, learned positional embeddings, causal multi-head self-attention, feed-forward blocks, layer normalization, and a language-model output head.
+The network uses token embeddings, learned positional embeddings, causal multi-head self-attention, feed-forward blocks, layer normalization, and a language-model output head.
 
 ## Repository layout
 
@@ -63,11 +66,13 @@ Cluster-ai/
 ├── configs/
 │   └── small.json
 ├── data/
+│   ├── README.md
 │   └── train.txt
 ├── tests/
 │   └── test_model.py
 ├── .gitignore
 ├── generate.py
+├── prepare_data.py
 ├── requirements.txt
 ├── train.py
 └── README.md
@@ -75,47 +80,60 @@ Cluster-ai/
 
 ## Quick start
 
-Use Python 3.10 or newer. PyTorch installation depends on your operating system and whether you have a supported CUDA GPU. Follow the official [PyTorch installation selector](https://pytorch.org/get-started/locally/) if the default install command is not suitable for your machine.
-
-### 1. Create an environment
+Use Python 3.10 or newer. Install a PyTorch build suitable for your machine. For CUDA, choose the matching command from the official [PyTorch installation selector](https://pytorch.org/get-started/locally/).
 
 ```bash
 python -m venv .venv
 ```
 
-Activate it:
+Activate the environment:
 
 - Linux/macOS: `source .venv/bin/activate`
 - Windows PowerShell: `.venv\Scripts\Activate.ps1`
 
-### 2. Install dependencies
+Install dependencies:
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 3. Prepare training text
+### Prepare data
 
-Put a UTF-8 plain-text corpus in `data/train.txt`. Use text you have permission to use. The included file is a tiny smoke-test corpus.
+The included `data/train.txt` is only a tiny smoke-test corpus. For meaningful experiments, prepare a larger authorized text corpus:
 
-### 4. Train
+```bash
+python prepare_data.py --input /path/to/authorized_corpus.txt --output data/train.txt
+```
+
+The utility normalizes line endings, removes null bytes and blank lines, checks the minimum corpus size, and reports the resulting size. Keep dataset source and license notes with your experiment records.
+
+### Train
 
 ```bash
 python train.py --config configs/small.json
 ```
 
-Checkpoints are written to `artifacts/`.
-
-### 5. Generate text
+For a short smoke run:
 
 ```bash
-python generate.py --checkpoint artifacts/cluster_ai.pt --prompt "Cluster AI"
+python train.py --config configs/small.json --max-steps 20
 ```
 
-Generation is experimental and may be incoherent, especially when trained only on the sample corpus.
+Training writes:
 
-### 6. Run the shape test
+- `artifacts/cluster_ai.pt` — best checkpoint by validation loss.
+- `artifacts/metrics.csv` — train loss, validation loss, and learning rate by evaluation step.
+
+### Generate
+
+```bash
+python generate.py --checkpoint artifacts/cluster_ai.pt --prompt "Cluster AI" --tokens 120
+```
+
+The generated output depends heavily on corpus quality, size, model capacity, and training time. The tiny checked-in corpus is not enough to produce useful general-purpose responses.
+
+### Test
 
 ```bash
 python -m unittest discover -s tests -v
@@ -123,44 +141,35 @@ python -m unittest discover -s tests -v
 
 ## Configuration
 
-The starter configuration lives in `configs/small.json`. It controls model width, attention heads, layers, context length, batch size, learning rate, training steps, and evaluation interval.
+Edit `configs/small.json` to change model width, attention heads, layers, context length, batch size, training steps, learning rate, warmup, and evaluation frequency. Keep `n_embd` divisible by `n_head`. Start small and increase settings only after checking available memory.
 
-Start with the small settings. Increase model size only after the pipeline works and the available memory has been checked.
+## Development roadmap
 
-## Android and cloud development plan
+- [x] Initial from-scratch Transformer and training pipeline.
+- [x] Fixed-vocabulary multilingual byte tokenizer.
+- [x] Dataset preparation and train/validation safeguards.
+- [x] Reproducible seed, learning-rate schedule, and experiment metrics.
+- [ ] Run and record baseline experiments on a suitable cloud or local machine.
+- [ ] Add a documented dataset manifest and held-out evaluation suite.
+- [ ] Compare byte and subword tokenization.
+- [ ] Evaluate model-size and context-length trade-offs.
+- [ ] Export an inference checkpoint for a mobile runtime.
+- [ ] Build and benchmark the Android application layer.
 
-**Cloud training:** use a supported Python/PyTorch environment for experiments and checkpoint creation.
+## Android and cloud plan
 
-**Android runtime:** a later milestone will add a lightweight inference interface for Android. The initial repository does not yet contain an Android application or an optimized mobile model format.
+**Cloud training:** train and evaluate in a supported Python/PyTorch environment, then keep versioned checkpoints and experiment records.
 
-The intended workflow is:
+**Android inference:** a later milestone will convert a trained checkpoint to a mobile-compatible runtime and measure latency and memory use on target devices. The repository does not yet include that Android application.
 
-1. Train and evaluate the model in the cloud.
-2. Save a versioned checkpoint and record its configuration.
-3. Export/convert the model for a mobile runtime in a separate milestone.
-4. Integrate the runtime into an Android app and measure latency and memory use.
+## Responsible data and reporting
 
-## Responsible data and evaluation
-
-- Use licensed, public-domain, or otherwise authorized training data.
-- Keep dataset sources and preprocessing notes with each experiment.
-- Do not put private data, credentials, API keys, or personal information in the repository.
-- Evaluate on held-out text; do not report training loss as proof of general intelligence.
-- Record model size, dataset size, training steps, hardware, and evaluation method for every published result.
-
-## Roadmap
-
-- [x] Establish the project structure and first training pipeline.
-- [ ] Add a documented dataset preparation and validation workflow.
-- [ ] Add experiment logs and reproducible evaluation.
-- [ ] Compare tokenizer and model-size choices.
-- [ ] Add checkpoint export for mobile inference.
-- [ ] Build the Android application layer.
-- [ ] Publish model cards and benchmark results.
-
-## Contributing
-
-Issues and focused pull requests are welcome. Please include reproduction steps for bugs and experiment details for model changes.
+- Use your own, public-domain, or properly licensed text.
+- Record dataset sources, licenses, preprocessing, and collection dates.
+- Never commit credentials, private data, or confidential documents.
+- Keep evaluation data separate from training data.
+- Report hardware, model parameters, token count, training steps, and evaluation method.
+- Do not describe a low training loss as proof of intelligence or general capability.
 
 ## License
 
