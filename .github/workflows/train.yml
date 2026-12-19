@@ -1,0 +1,62 @@
+name: Cluster AI bootstrap pretraining
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/train.yml"
+      - "build_training_slice.py"
+      - "fetch_mot_subset.py"
+      - "train.py"
+      - "cluster_ai/**"
+      - "configs/small.json"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-ai-bootstrap-training
+  cancel-in-progress: false
+
+jobs:
+  bootstrap-pretraining:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+
+      - name: Download selected MOT language archives
+        run: |
+          python fetch_mot_subset.py --languages ben,urd --release-tag v1.11 --max-archive-mb 350
+
+      - name: Build bounded multilingual training corpus
+        run: |
+          python build_training_slice.py --input-dir language_data --output data/train.txt --max-bytes-per-language 524288
+
+      - name: Run from-scratch bootstrap training
+        run: |
+          python train.py --config configs/small.json --max-steps 500
+
+      - name: Upload model checkpoint and metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-ai-bootstrap-checkpoint
+          path: |
+            artifacts/cluster_ai.pt
+            artifacts/metrics.csv
+          if-no-files-found: error
+          retention-days: 14
