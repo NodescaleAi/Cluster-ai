@@ -1,6 +1,7 @@
-"""Train the first Cluster AI language model from randomly initialized weights."""
+"""Train Cluster AI from random initialization with validation and experiment logs."""
 
 import argparse
+import csv
 import json
 import math
 import random
@@ -9,7 +10,7 @@ from pathlib import Path
 import torch
 
 from cluster_ai.model import ClusterLanguageModel
-from cluster_ai.tokenizer import CharTokenizer
+from cluster_ai.tokenizer import ByteTokenizer
 
 
 def load_config(path: str) -> dict:
@@ -20,6 +21,7 @@ def load_config(path: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/small.json")
+    parser.add_argument("--max-steps", type=int, default=None)
     args = parser.parse_args()
     config = load_config(args.config)
 
@@ -28,43 +30,49 @@ def main() -> None:
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
 
     text = Path(config["data_path"]).read_text(encoding="utf-8")
-    tokenizer = CharTokenizer(text)
+    if not text.strip():
+        raise ValueError("Training corpus is empty. Prepare a UTF-8 text corpus first.")
+
+    tokenizer = ByteTokenizer()
     encoded = torch.tensor(tokenizer.encode(text), dtype=torch.long)
-    if len(encoded) < int(config["block_size"]) + 2:
-        raise ValueError("Training corpus is too short for the configured block_size.")
-
-    split = max(1, int(len(encoded) * 0.8))
-    train_data = encoded[:split]
-    val_data = encoded[split:]
-    if len(val_data) <= int(config["block_size"]):
-        val_data = train_data
-
     block_size = int(config["block_size"])
+    split_at = int(len(encoded) * float(config.get("train_split", 0.9)))
+    train_data, val_data = encoded[:split_at], encoded[split_at:]
+
+    if len(train_data) <= block_size or len(val_data) <= block_size:
+        raise ValueError(
+            f"Corpus is too small for block_size={block_size}. "
+            "Both training and validation sections must contain more than "
+            f"{block_size} UTF-8 bytes; current sizes are {len(train_data)} and {len(val_data)}. "
+            "Use a larger corpus or reduce block_size."
+        )
+
     batch_size = int(config["batch_size"])
 
     def get_batch(source: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        if len(source) <= block_size:
-            raise ValueError("Not enough tokens to create a training batch.")
         starts = torch.randint(len(source) - block_size, (batch_size,))
         x = torch.stack([source[i:i + block_size] for i in starts])
         y = torch.stack([source[i + 1:i + block_size + 1] for i in starts])
         return x.to(device), y.to(device)
 
-    model = ClusterLanguageModel(
-        vocab_size=tokenizer.vocab_size,
-        block_size=block_size,
-        n_embd=int(config["n_embd"]),
-        n_head=int(config["n_head"]),
-        n_layer=int(config["n_layer"]),
-        dropout=float(config["dropout"]),
-    ).to(device)
+    model_config = {
+        "vocab_size": tokenizer.vocab_size,
+        "block_size": block_size,
+        "n_embd": int(config["n_embd"]),
+        "n_head": int(config["n_head"]),
+        "n_layer": int(config["n_layer"]),
+        "dropout": float(config["dropout"]),
+    }
+    model = ClusterLanguageModel(**model_config).to(device)
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=float(config["learning_rate"]),
-        weight_decay=float(config["weight_decay"])
+        model.parameters(),
+        lr=float(config["learning_rate"]),
+        weight_decay=float(config["weight_decay"]),
     )
 
     @torch.no_grad()
@@ -81,45 +89,85 @@ def main() -> None:
         model.train()
         return results
 
-    max_steps = int(config["max_steps"])
+    max_steps = args.max_steps or int(config["max_steps"])
+    if max_steps < 1:
+        parser.error("--max-steps must be greater than zero.")
     eval_interval = int(config["eval_interval"])
-    best_val = math.inf
+    warmup_steps = int(config.get("warmup_steps", 0))
+    min_lr_ratio = float(config.get("min_lr_ratio", 0.1))
+    base_lr = float(config["learning_rate"])
+
+    def learning_rate_at(step: int) -> float:
+        if warmup_steps and step < warmup_steps:
+            return base_lr * (step + 1) / warmup_steps
+        decay_steps = max(1, max_steps - warmup_steps)
+        progress = min(1.0, max(0.0, (step - warmup_steps) / decay_steps))
+        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+        return base_lr * (min_lr_ratio + (1.0 - min_lr_ratio) * cosine)
+
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Vocabulary: {tokenizer.vocab_size} characters | Parameters: {sum(p.numel() for p in model.parameters()):,}")
+    log_path = output_dir / "metrics.csv"
+    best_val = math.inf
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
 
-    for step in range(max_steps):
-        if step % eval_interval == 0 or step == max_steps - 1:
-            metrics = estimate_loss()
-            print(f"step {step:>5} | train {metrics['train']:.4f} | validation {metrics['validation']:.4f}")
-            if metrics["validation"] < best_val:
-                best_val = metrics["validation"]
-                checkpoint = {
-                    "model_state_dict": model.state_dict(),
-                    "model_config": {
-                        "vocab_size": tokenizer.vocab_size,
-                        "block_size": block_size,
-                        "n_embd": int(config["n_embd"]),
-                        "n_head": int(config["n_head"]),
-                        "n_layer": int(config["n_layer"]),
-                        "dropout": float(config["dropout"]),
-                    },
-                    "tokenizer": tokenizer.to_dict(),
-                    "training_config": config,
-                    "validation_loss": best_val,
+    print(f"Tokenizer: UTF-8 bytes ({tokenizer.vocab_size} tokens)")
+    print(f"Parameters: {parameter_count:,}")
+    print(f"Training bytes: {len(train_data):,} | Validation bytes: {len(val_data):,}")
+
+    with log_path.open("w", newline="", encoding="utf-8") as log_file:
+        writer = csv.DictWriter(
+            log_file,
+            fieldnames=["step", "train_loss", "validation_loss", "learning_rate"],
+        )
+        writer.writeheader()
+
+        for step in range(max_steps):
+            current_lr = learning_rate_at(step)
+            for group in optimizer.param_groups:
+                group["lr"] = current_lr
+
+            if step % eval_interval == 0 or step == max_steps - 1:
+                metrics = estimate_loss()
+                print(
+                    f"step {step:>5} | train {metrics['train']:.4f} | "
+                    f"validation {metrics['validation']:.4f} | lr {current_lr:.6g}"
+                )
+                writer.writerow({
                     "step": step,
-                }
-                torch.save(checkpoint, output_dir / "cluster_ai.pt")
+                    "train_loss": metrics["train"],
+                    "validation_loss": metrics["validation"],
+                    "learning_rate": current_lr,
+                })
+                log_file.flush()
 
-        xb, yb = get_batch(train_data)
-        _, loss = model(xb, yb)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), float(config["grad_clip"]))
-        optimizer.step()
+                if metrics["validation"] < best_val:
+                    best_val = metrics["validation"]
+                    checkpoint = {
+                        "model_state_dict": model.state_dict(),
+                        "model_config": model_config,
+                        "tokenizer": tokenizer.to_dict(),
+                        "training_config": config,
+                        "validation_loss": best_val,
+                        "step": step,
+                        "parameter_count": parameter_count,
+                    }
+                    temporary_path = output_dir / "cluster_ai.tmp.pt"
+                    torch.save(checkpoint, temporary_path)
+                    temporary_path.replace(output_dir / "cluster_ai.pt")
+
+            xb, yb = get_batch(train_data)
+            _, loss = model(xb, yb)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(
+                model.parameters(), float(config["grad_clip"])
+            )
+            optimizer.step()
 
     print(f"Training finished. Best validation loss: {best_val:.4f}")
     print(f"Checkpoint: {output_dir / 'cluster_ai.pt'}")
+    print(f"Experiment metrics: {log_path}")
 
 
 if __name__ == "__main__":
