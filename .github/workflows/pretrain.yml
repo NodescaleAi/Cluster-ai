@@ -85,7 +85,9 @@ jobs:
           python prepare_multilingual_data.py \
             --input-dir language_data \
             --output data/train.txt \
-            --min-bytes-per-language 1000
+            --min-bytes-per-language 1000 \
+            --balance-languages \
+            --report artifacts/multilingual_balance_report.json
 
       - name: Train Cluster AI from random initialization
         run: python train.py --config configs/mot_cpu.json --max-steps "$TRAIN_STEPS"
@@ -103,7 +105,9 @@ jobs:
             artifacts/cluster_ai_best.pt
             artifacts/metrics.csv
             artifacts/mot_audit.json
-            artifacts/training_corpus_validation.json\n            artifacts/checkpoint_report.json
+            artifacts/training_corpus_validation.json
+            artifacts/multilingual_balance_report.json
+            artifacts/checkpoint_report.json
             language_data/mot_manifest.json
           if-no-files-found: error
           retention-days: 14
