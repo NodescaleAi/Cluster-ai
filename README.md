@@ -4,57 +4,74 @@
 
 Cluster AI trains a compact decoder-only Transformer from randomly initialized weights. It does **not** load Qwen, Llama, Gemma, or another pretrained model.
 
-> **Status:** Experimental research prototype. The model can generate text from its learned weights, but it does not yet have a useful trained checkpoint or production-ready assistant.
+> **Status:** Experimental research prototype. It has a from-scratch training pipeline and generation code, but no useful trained checkpoint yet.
 
-## Current capabilities
+## Multilingual support
 
-- Decoder-only Transformer and UTF-8 byte tokenizer.
-- Training/validation split, checkpoint saving, CSV metrics, and held-out evaluation.
-- Multi-turn chat formatting and JSONL conversation preparation.
-- Top-k sampling and repetition penalty.
-- Model-controlled reply ending through a learned assistant end marker.
-- Tests for generation controls and conversation formatting.
+The current tokenizer converts UTF-8 text into byte tokens. This allows it to represent text from any Unicode writing system, including Devanagari, Arabic, Bengali, Tamil, Chinese, Cyrillic, Latin, and others, without a fixed character vocabulary.
 
-The model does not use a hand-written response map. It predicts the next token from its learned weights. Its answer length is intended to be learned from examples: a concise answer ends with the end marker sooner; a detailed answer emits more text before the marker. The chat program has a maximum-token safety ceiling, but no short/long mode is selected by the user.
+**Representation is not understanding.** The model will only learn a language well if the training corpus contains enough clean, high-quality examples in that language. "All languages" is not a realistic one-step promise: many languages have limited digital data, multiple scripts, or regional varieties. Build coverage progressively and measure each language separately.
 
-**Important:** This behavior only becomes meaningful after training on a substantial, varied, high-quality, authorized conversation dataset containing examples of both concise and detailed answers. The tiny included sample and a 20-step smoke test will not teach reliable answer length or useful knowledge.
+Prepare one authorized UTF-8 file per language, named with a language tag:
+
+```text
+language_data/
+  en.txt
+  hi.txt
+  ur.txt
+  ar.txt
+  bn.txt
+  ta.txt
+  fr.txt
+  es.txt
+```
+
+Mix the paragraphs into a training corpus:
+
+```bash
+python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt
+```
+
+The script interleaves paragraphs and adds language labels. It does not translate, verify, or guarantee equal token balance. Review data quantity and quality for every language before training. Use native writing systems and include regional variants when suitable licensed data exists.
 
 ## Automatic reply length
 
-After training, start chat:
+The model is trained to emit `### End:` when its answer is complete. It should learn to end concise replies sooner and detailed explanations later from varied examples in the training data. The chat interface has a maximum-token safety ceiling only; it does not ask the user to choose short or long mode.
 
 ```bash
 python chat.py
 ```
 
-The model is trained to emit `### End:` when its current answer is complete. The inference loop stops when it generates that marker. A small question should learn to receive a short answer, while a request for a detailed explanation should learn to continue longer, based on patterns in the training examples.
-
-`--max-new-tokens` is only a safety ceiling, not a requested answer length:
+Optional safety ceiling:
 
 ```bash
 python chat.py --max-new-tokens 512
 ```
 
-The default ceiling is 512 UTF-8 byte tokens. Since one visible character may use several byte tokens, this is not a word count. If the model has not learned the end marker, it may continue until the ceiling; the ceiling prevents unlimited generation.
+A longer ceiling does not make answers more knowledgeable. The model must learn both answer quality and when to stop from substantial, authorized training data.
 
 ## Conversation dataset
 
-Create a UTF-8 JSONL file with one conversation per line:
+Prepare UTF-8 JSONL with one conversation per line:
 
 ```json
-{"messages":[{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4.\n### End:"}]}
-{"messages":[{"role":"user","content":"Explain photosynthesis in detail."},{"role":"assistant","content":"Photosynthesis is the process ... [full detailed explanation]"}]}
+{"messages":[{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4."}]}
+{"messages":[{"role":"user","content":"Explain photosynthesis in detail."},{"role":"assistant","content":"A complete, detailed explanation goes here."}]}
 ```
 
-The preparation utility adds the assistant end marker automatically; do not include it in the source assistant content:
+Convert it to the role-marked format:
 
 ```bash
-python prepare_conversations.py --input data/conversations.jsonl --output data/conversations.txt
+python prepare_conversations.py --input /path/to/conversations.jsonl --output data/conversations.txt
 ```
 
-Include a balanced mix of short factual answers, normal explanations, and detailed responses. The assistant message content should contain the answer only. The formatter appends `### End:` after each assistant turn.
+The formatter appends the assistant end marker automatically. Include concise, normal, and detailed answers across all target languages. Do not put the end marker in source assistant content.
 
-Use only data you created, public-domain material, or datasets whose license explicitly permits this use. Do not include private conversations, personal data, passwords, or secrets. Keep held-out evaluation data separate from training data.
+## Private training files
+
+Raw datasets, processed corpora, conversation JSONL, evaluation text, model checkpoints, and experiment artifacts are excluded by `.gitignore`. The public repository keeps the training code and data-preparation scripts, not the private training content.
+
+The previous tiny `data/train.txt` smoke-test corpus has been removed from the repository. You must provide your own authorized corpus before training. Git history may still contain older versions of a previously committed file; removing it from the latest tree does not erase old Git history or copies already cloned. If a dataset must be confidential, use a private repository or access-controlled storage and consider rewriting history only after making a backup.
 
 ## Quick start (Linux)
 
@@ -66,52 +83,36 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 python -m unittest discover -s tests -v
-python train.py --config configs/small.json --max-steps 20
+```
+
+Prepare a corpus first. For multilingual training:
+
+```bash
+python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt
+python train.py --config configs/small.json
 python chat.py
 ```
 
-The included corpus is only a pipeline smoke-test sample. Twenty steps only verify that training runs; expect poor or nonsensical output.
+For a single language, use `prepare_data.py`. For conversational data, use `prepare_conversations.py`. Keep held-out evaluation material separate from training data.
 
-## Training a real baseline
+## Responsible data and evaluation
 
-Prepare a documented, authorized UTF-8 corpus and update `configs/small.json` to point to it:
+Use only text you created, public-domain material, or datasets whose license permits model training. Keep a private manifest recording source, license, language, collection date, and preprocessing. Do not commit private conversations, personal data, passwords, secrets, or credentials. Do not automatically collect user chats for training; feedback must be explicitly opted into and reviewed.
 
-```bash
-python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
-python train.py --config configs/small.json
-python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
-```
-
-Track dataset source, license, preprocessing, token count, hardware, training steps, validation loss, and held-out results. Do not automatically collect private chat history for training; feedback must be explicitly opted into and reviewed.
-
-## Architecture
-
-```text
-Authorized short + detailed conversations
-                  |
-            UTF-8 byte tokenizer
-                  |
-        Decoder-only Transformer
-                  |
-        Learned checkpoint + metrics
-                  |
-        Model predicts answer tokens
-                  |
-        Model emits ### End: when done
-```
+Evaluate quality separately for each language and script. Track data volume, validation loss, and held-out examples per language; an overall score can hide weak performance in low-resource languages.
 
 ## Roadmap
 
-- [x] From-scratch Transformer and training pipeline.
-- [x] UTF-8 byte tokenizer and corpus preparation.
-- [x] Validation, metrics, and held-out evaluation.
-- [x] Multi-turn chat and JSONL conversation preparation.
-- [x] Learned assistant end marker and model-controlled stopping.
-- [ ] Build and document a substantial authorized conversational corpus with varied answer lengths.
-- [ ] Train and evaluate a useful baseline model.
-- [ ] Compare byte tokenizer with BPE/subword tokenizer.
-- [ ] Export an inference checkpoint for a mobile runtime.
-- [ ] Build and benchmark the Android application layer.
+- [x] From-scratch decoder-only Transformer.
+- [x] UTF-8 byte tokenizer that can represent multilingual Unicode text.
+- [x] Training, validation, and held-out evaluation pipeline.
+- [x] Multi-turn conversation preparation and learned end marker.
+- [x] Multilingual corpus preparation utility.
+- [x] Ignore private datasets and model artifacts in Git.
+- [ ] Assemble a substantial, licensed corpus for each target language.
+- [ ] Train and evaluate language-by-language.
+- [ ] Compare byte tokenizer with multilingual BPE/subword tokenization.
+- [ ] Export a mobile inference checkpoint and benchmark Android runtime.
 
 ## License
 
