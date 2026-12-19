@@ -152,6 +152,16 @@ python prepare_sft_data.py --input /path/to/approved_conversations.jsonl --outpu
 
 The script reruns strict admission checks, rejects duplicate conversations, preserves provenance metadata, and splits whole conversations (never individual messages) to prevent turn-level leakage. It writes private `train.jsonl`, `validation.jsonl`, and a source-hash split manifest. The split is reproducible for the same input and seed. Keep these outputs private.\n\n### Assistant-token-masked SFT (v0.15)\n\nThe supervised trainer initializes only from a Cluster AI checkpoint created by this repository. It does not load a third-party pretrained model. Prompt/system/user bytes are retained as context, while loss is masked to assistant reply bytes and the `### End:` marker. Conversation windows are kept separate, and validation is performed on the held-out conversation split.\n\nAfter downloading your own base checkpoint artifact and preparing the approved split locally, run:\n\n```bash\npython train_sft.py \\\n  --init-checkpoint artifacts/cluster_ai.pt \\\n  --train data/sft/train.jsonl \\\n  --validation data/sft/validation.jsonl \\\n  --config configs/sft_cpu.json \\\n  --output-dir artifacts/sft\n```\n\nThe trainer writes `cluster_ai_sft.pt`, `cluster_ai_sft_best.pt`, a CSV loss log, and an SFT report. The default 200-step config is a smoke/starter run, not evidence of useful assistant quality. No actual SFT run is claimed until an approved conversation dataset is supplied and the resulting run artifacts are inspected. Dataset permissions and content quality still require human review.
 
+### Held-out answer-quality review (v0.16)
+
+Use a separate benchmark JSONL file that was not used for training. Every benchmark record must be approved and include a prompt, reference answer, rubric, language tag, and source metadata. Generate candidate answers for human review:
+
+```bash
+python evaluate_benchmark.py \\\n  --checkpoint artifacts/sft/cluster_ai_sft_best.pt \\\n  --benchmark data/private/benchmark.jsonl \\\n  --output artifacts/benchmark_review.json \\\n  --cpu
+```
+
+The output contains each prompt, model answer, reference answer, and rubric. It deliberately does not invent an automatic correctness score: reviewers must judge the answer against the rubric. Keep private benchmark files and generated review reports out of the public repository. This evaluation measures only the supplied benchmark and does not prove general intelligence or broad language coverage.
+
 Only after the strict validator passes, format the approved file:
 
 ```bash
