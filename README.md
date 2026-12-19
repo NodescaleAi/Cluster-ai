@@ -35,10 +35,10 @@ The audit reports per-language paragraph and UTF-8 byte counts, very short parag
 Mix paragraphs into a corpus:
 
 ```bash
-python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt
+python prepare_multilingual_data.py --input-dir /path/to/language_data --output data/train.txt --balance-languages --report artifacts/multilingual_balance_report.json
 ```
 
-The script interleaves paragraphs and adds language labels. It does not translate text, verify language quality, or guarantee equal token counts.
+The script interleaves paragraphs and adds language labels. For multilingual training, use `--balance-languages` to select the same paragraph count from every language, with deterministic samples spread across each source file. The optional `--report` JSON records source and selected counts/bytes. Paragraph balancing is not token balancing: paragraph lengths can differ, and the script does not translate text or verify language quality.
 
 ## Licensed multilingual source import (MOT)
 
