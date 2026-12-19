@@ -90,6 +90,10 @@ jobs:
       - name: Train Cluster AI from random initialization
         run: python train.py --config configs/mot_cpu.json --max-steps "$TRAIN_STEPS"
 
+      - name: Verify checkpoint and generate diagnostic samples
+        run: |
+          python inspect_checkpoint.py --checkpoint artifacts/cluster_ai.pt --output artifacts/checkpoint_report.json
+
       - name: Upload training outputs
         uses: actions/upload-artifact@v4
         with:
@@ -99,7 +103,7 @@ jobs:
             artifacts/cluster_ai_best.pt
             artifacts/metrics.csv
             artifacts/mot_audit.json
-            artifacts/training_corpus_validation.json
+            artifacts/training_corpus_validation.json\n            artifacts/checkpoint_report.json
             language_data/mot_manifest.json
           if-no-files-found: error
           retention-days: 14
