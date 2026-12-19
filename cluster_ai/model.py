@@ -107,8 +107,9 @@ class ClusterLanguageModel(nn.Module):
         temperature: float = 1.0,
         top_k: int | None = 40,
         repetition_penalty: float = 1.08,
+        stop_sequences: list[list[int]] | None = None,
     ) -> torch.Tensor:
-        """Sample tokens with optional top-k filtering and repetition penalty."""
+        """Generate tokens and stop when any configured token sequence appears."""
         if temperature <= 0:
             raise ValueError("temperature must be greater than zero.")
         if max_new_tokens < 0:
@@ -117,6 +118,8 @@ class ClusterLanguageModel(nn.Module):
             raise ValueError("top_k must be positive or None.")
         if repetition_penalty < 1.0:
             raise ValueError("repetition_penalty must be at least 1.0.")
+        if stop_sequences is not None and any(not seq for seq in stop_sequences):
+            raise ValueError("stop sequences must not be empty.")
 
         self.eval()
         for _ in range(max_new_tokens):
@@ -141,4 +144,10 @@ class ClusterLanguageModel(nn.Module):
             probabilities = F.softmax(next_logits, dim=-1)
             next_token = torch.multinomial(probabilities, num_samples=1)
             idx = torch.cat((idx, next_token), dim=1)
+
+            if stop_sequences:
+                for sequence in stop_sequences:
+                    stop = torch.tensor(sequence, dtype=idx.dtype, device=idx.device)
+                    if idx.size(1) >= stop.numel() and torch.equal(idx[0, -stop.numel():], stop):
+                        return idx
         return idx
