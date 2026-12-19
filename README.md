@@ -225,3 +225,10 @@ No license has been added yet. Until one is published, normal copyright restrict
 
 **NodeScaleAI · Cluster AI**  
 Independent model research, built step by step.
+
+
+### Tokenizer safety and multilingual round-trip tests (v0.18)
+
+The current checkpoint-compatible tokenizer remains UTF-8 byte-level with a fixed 256-token vocabulary. Regression tests cover round-trips across several writing systems, empty input, vocabulary bounds, invalid token IDs, and checkpoint metadata compatibility. These tests verify text encoding/decoding only; they do not demonstrate that the language model understands those languages.
+
+We are keeping the tokenizer format stable for existing checkpoints. A subword tokenizer migration will require a separately versioned vocabulary, checkpoint conversion strategy, and retraining from random initialization rather than silently changing token IDs.
