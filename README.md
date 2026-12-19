@@ -40,6 +40,23 @@ python prepare_multilingual_data.py --input-dir /path/to/language_data --output 
 
 The script interleaves paragraphs and adds language labels. It does not translate text, verify language quality, or guarantee equal token counts.
 
+## Licensed multilingual source import (MOT)
+
+The repository includes a selective importer for the Multilingual Open Text (MOT) release. MOT v1.11 is distributed as separate language/site archives; the upstream project reports that downloading every archive is several gigabytes. Cluster AI's importer downloads only the language codes you request, skips individual archives above a size limit, extracts article paragraphs, computes SHA-256 hashes, and writes a local provenance manifest. It does not add raw data or processed corpora to Git.
+
+MOT's collection is licensed CC BY 4.0 and requires attribution to the corpus and its paper. It contains Bangla (`ben`) and Urdu (`urd`), but not Hindi (`hin`). Its material is news text, not assistant conversations, so it is only a pretraining-text source—not an instruction-tuning dataset. Review the exact release terms and the source registry in [data/SOURCES.md](data/SOURCES.md) before use.
+
+For a modest first import of Bangla and Urdu:
+
+```bash
+python fetch_mot_subset.py --languages ben,urd
+python audit_multilingual_data.py --input-dir language_data --output artifacts/mot_audit.json
+```
+
+The default per-archive limit is 350 MB. Increase `--max-archive-mb` only if you intentionally want larger site archives. To pin a release, add `--release-tag v1.11`. The importer records archive URLs, release tag, sizes, SHA-256 hashes, paragraph counts, and output paths in `language_data/mot_manifest.json`. Keep that manifest and all downloaded material local; the output directory is ignored by Git.
+
+MOT does not supply Hindi. Do not label another language as Hindi or treat script support as language understanding; Hindi needs its own rights-cleared corpus and held-out evaluation set.
+
 ## Per-language evaluation
 
 Keep held-out text separate from training data, with one file per language:
@@ -124,6 +141,7 @@ The repository does not include a useful trained checkpoint or a large training 
 - [x] Training, validation, and held-out evaluation.
 - [x] Multi-turn conversation preparation and learned end marker.
 - [x] Per-language held-out evaluation report.
+- [x] Add a selective, provenance-aware MOT import pipeline for supported languages.
 - [ ] Assemble a substantial, licensed corpus for each target language.
 - [ ] Train and evaluate language-by-language.
 - [ ] Add human-reviewed multilingual answer-quality benchmarks.
