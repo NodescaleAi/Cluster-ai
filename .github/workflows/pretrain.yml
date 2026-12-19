@@ -25,7 +25,7 @@ on:
       - "configs/mot_cpu.json"
       - "train.py"
       - "fetch_mot_subset.py"
-      - "prepare_multilingual_data.py"
+      - "prepare_multilingual_data.py"\n      - "validate_training_corpus.py"
 
 permissions:
   contents: read
@@ -71,7 +71,7 @@ jobs:
             --input-dir language_data \
             --output artifacts/mot_audit.json
 
-      - name: Build mixed multilingual corpus
+      - name: Verify every requested language has usable data\n        run: |\n          python validate_training_corpus.py \\\n            --input-dir language_data \\\n            --required-languages "$LANGUAGES" \\\n            --min-bytes-per-language 1000 \\\n            --output artifacts/training_corpus_validation.json\n\n      - name: Build mixed multilingual corpus
         run: |
           python prepare_multilingual_data.py \
             --input-dir language_data \
@@ -89,7 +89,7 @@ jobs:
             artifacts/cluster_ai.pt
             artifacts/cluster_ai_best.pt
             artifacts/metrics.csv
-            artifacts/mot_audit.json
+            artifacts/mot_audit.json\n            artifacts/training_corpus_validation.json
             language_data/mot_manifest.json
           if-no-files-found: error
           retention-days: 14
