@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *.so
@@ -10,7 +11,23 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.DS_Store
+
+# Model checkpoints and experiment outputs
 artifacts/
 *.pt
 *.pth
-.DS_Store
+*.ckpt
+*.safetensors
+
+# Private/raw training and evaluation material (keep out of Git)
+data/raw/
+data/private/
+data/processed/
+data/train.txt
+data/conversations.txt
+data/held_out.txt
+data/*.jsonl
+data/*_manifest.json
+data/manifest.*.json
+!data/manifest.example.json
