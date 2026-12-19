@@ -1,0 +1,72 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from validate_multilingual_benchmark import validate_file, validate_record
+
+
+class BenchmarkValidationTests(unittest.TestCase):
+    def test_valid_pending_record(self):
+        record = {
+            "id": "hi-001",
+            "language": "hi",
+            "prompt": "जल चक्र क्या है?",
+            "reference_answer": "जल चक्र पानी के लगातार घूमने की प्रक्रिया है।",
+            "rubric": ["उत्तर वैज्ञानिक रूप से सही हो", "भाषा स्पष्ट हो"],
+            "source": {"id": "original-authored", "license": "CC0-1.0", "attribution": "Created for Cluster AI benchmark"},
+            "review_status": "pending",
+        }
+        self.assertEqual(validate_record(record, 1), [])
+
+    def test_approved_requires_review_notes(self):
+        record = {
+            "id": "en-001", "language": "en", "prompt": "Define gravity.",
+            "reference_answer": "Gravity is an attractive interaction between masses.",
+            "rubric": ["Accurate"], "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "approved",
+        }
+        self.assertTrue(any("review_notes" in error for error in validate_record(record, 1)))
+
+    def test_rejects_bad_language_and_empty_rubric(self):
+        record = {
+            "id": "bad-1", "language": "Hindi", "prompt": "Question?",
+            "reference_answer": "Answer.", "rubric": [],
+            "source": {"id": "x", "license": "CC0", "attribution": "x"},
+            "review_status": "pending",
+        }
+        errors = validate_record(record, 1)
+        self.assertTrue(any("language" in error for error in errors))
+        self.assertTrue(any("rubric" in error for error in errors))
+
+    def test_file_summary_and_duplicate_ids(self):
+        record = {
+            "id": "hi-001", "language": "hi", "prompt": "प्रश्न?",
+            "reference_answer": "उत्तर।", "rubric": ["सही हो"],
+            "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "pending",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "benchmark.jsonl"
+            path.write_text(json.dumps(record, ensure_ascii=False) + "\n" + json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+            errors, summary = validate_file(path)
+        self.assertEqual(summary["records"], 2)
+        self.assertEqual(summary["languages"], {"hi": 2})
+        self.assertTrue(any("duplicate id" in error for error in errors))
+
+    def test_require_approved_rejects_pending(self):
+        record = {
+            "id": "ur-001", "language": "ur", "prompt": "سوال؟",
+            "reference_answer": "جواب۔", "rubric": ["درست ہو"],
+            "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "pending",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "benchmark.jsonl"
+            path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+            errors, _ = validate_file(path, require_approved=True)
+        self.assertTrue(any("not approved" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
