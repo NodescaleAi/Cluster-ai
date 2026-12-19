@@ -144,6 +144,14 @@ For an exploratory audit that includes pending/rejected review states (never use
 python validate_conversation_dataset.py --input /path/to/conversations.jsonl --allow-pending-review
 ```
 
+Before any supervised fine-tuning, create a deterministic conversation-level train/validation split:
+
+```bash
+python prepare_sft_data.py --input /path/to/approved_conversations.jsonl --output-dir data/sft --validation-fraction 0.1 --seed 42
+```
+
+The script reruns strict admission checks, rejects duplicate conversations, preserves provenance metadata, and splits whole conversations (never individual messages) to prevent turn-level leakage. It writes private `train.jsonl`, `validation.jsonl`, and a source-hash split manifest. The split is reproducible for the same input and seed. Keep these outputs private; the current model training loop is still pretraining-only, so this step prepares and audits SFT data but does not claim instruction tuning has occurred.
+
 Only after the strict validator passes, format the approved file:
 
 ```bash
@@ -185,7 +193,7 @@ The repository does not include a useful trained checkpoint or a large training 
 - [x] Add a selective, provenance-aware MOT import pipeline for supported languages.
 - [ ] Approve and acquire a rights-cleared Hindi corpus and other target-language corpora.\n- [ ] Assemble a substantial, licensed corpus for each target language.
 - [ ] Train and evaluate language-by-language.
-- [x] Add a schema and validation gate for human-reviewed multilingual answer-quality benchmarks.\n- [x] Add a rights-metadata and structure admission gate for supervised conversation JSONL.
+- [x] Add a schema and validation gate for human-reviewed multilingual answer-quality benchmarks.\n- [x] Add a rights-metadata and structure admission gate for supervised conversation JSONL.\n- [x] Add deterministic conversation-level train/validation splitting with duplicate/leakage checks.\n- [ ] Implement assistant-token-masked supervised fine-tuning and held-out evaluation.
 - [ ] Compare byte tokenizer with multilingual BPE/subword tokenization.
 - [ ] Export a mobile inference checkpoint and benchmark Android runtime.
 
