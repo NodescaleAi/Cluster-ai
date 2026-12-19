@@ -162,6 +162,16 @@ python evaluate_benchmark.py \\\n  --checkpoint artifacts/sft/cluster_ai_sft_bes
 
 The output contains each prompt, model answer, reference answer, and rubric. It deliberately does not invent an automatic correctness score: reviewers must judge the answer against the rubric. Keep private benchmark files and generated review reports out of the public repository. This evaluation measures only the supplied benchmark and does not prove general intelligence or broad language coverage.
 
+### Multilingual benchmark coverage gate (v0.17)
+
+Before interpreting multilingual results, check that the approved held-out benchmark has enough records for each language:
+
+```bash
+python audit_language_coverage.py \\\n  --benchmark data/private/benchmark.jsonl \\\n  --require-languages en,hi,ur,bn \\\n  --minimum-per-language 20 \\\n  --output artifacts/language_coverage.json
+```
+
+The command fails if any required language is below the minimum or if any record is not approved. This is a dataset coverage check only: it does not verify language identity, factual quality, cultural suitability, or model proficiency. The report lists those limitations explicitly.
+
 Only after the strict validator passes, format the approved file:
 
 ```bash
