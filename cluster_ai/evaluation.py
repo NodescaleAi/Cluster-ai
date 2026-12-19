@@ -29,9 +29,10 @@ def evaluate_text(model, tokenizer: ByteTokenizer, text: str, batch_size: int = 
     try:
         # Non-overlapping input windows; each target is counted exactly once.
         for start in range(0, len(tokens) - 1, block_size):
-            inputs = tokens[start:start + block_size]
-            targets = tokens[start + 1:start + block_size + 1]
-            if len(inputs) == 0 or len(targets) != len(inputs):
+            end = min(start + block_size, len(tokens) - 1)
+            inputs = tokens[start:end]
+            targets = tokens[start + 1:end + 1]
+            if len(inputs) == 0:
                 continue
             # Batch dimension is explicit; this avoids padding and masked-token ambiguity.
             _, loss = model(inputs.unsqueeze(0), targets.unsqueeze(0))
