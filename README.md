@@ -14,44 +14,29 @@ Cluster AI is an experimental small-language-model project. It trains a compact 
 - Keep cloud training separate from the planned Android inference app.
 - Use only appropriately licensed or authorized training data.
 
-## Current milestone: evaluation foundations
+## Current milestone: terminal inference
 
-- [x] Decoder-only Transformer with causal self-attention.
-- [x] UTF-8 byte tokenizer with a fixed 256-token vocabulary.
-- [x] Explicit train/validation split and small-corpus safeguards.
-- [x] Warmup and cosine learning-rate schedule.
-- [x] Gradient clipping, best-validation checkpoint saving, and CSV training metrics.
-- [x] Corpus preparation utility and dataset documentation.
-- [x] Independent held-out evaluation with mean loss and perplexity.
-- [x] JSON evaluation reports and automated evaluation tests.
-- [ ] Run a baseline experiment on a documented, authorized dataset.
+- [x] Decoder-only Transformer and UTF-8 byte tokenizer.
+- [x] Training/validation split, checkpoint saving, and CSV metrics.
+- [x] Held-out evaluation with loss and perplexity reports.
+- [x] Dataset provenance template and corpus preparation utility.
+- [x] Interactive terminal chat CLI for local checkpoint testing.
+- [x] GitHub Actions unit tests.
+- [ ] Train a useful baseline on a documented, authorized corpus.
 
 The byte tokenizer represents UTF-8 text without an unknown-token error. Its trade-off is longer sequences than a trained subword tokenizer.
 
 ## Architecture
 
 ```text
-Authorized training corpus + dataset manifest
-        |
-        v
-Corpus cleanup and UTF-8 byte tokenizer
-        |
-        v
-Train / validation split
-        |
-        v
-Decoder-only Transformer (random initialization)
-        |
-        +---- Training loss and validation loss
-        |
-        v
-Best checkpoint + CSV experiment metrics
-        |
-        v
-Separate held-out evaluation corpus
-        |
-        v
-Mean loss + perplexity + JSON report
+Authorized corpus -> UTF-8 bytes -> Decoder-only Transformer
+                                      |
+                                      v
+                           Checkpoint + metrics
+                                      |
+                         +------------+-----------+
+                         v                        v
+                   Terminal chat            Held-out evaluation
 ```
 
 ## Repository layout
@@ -72,7 +57,7 @@ Cluster-ai/
 ├── tests/
 │   ├── test_evaluation.py
 │   └── test_model.py
-├── .gitignore
+├── chat.py
 ├── evaluate.py
 ├── generate.py
 ├── prepare_data.py
@@ -81,73 +66,85 @@ Cluster-ai/
 └── README.md
 ```
 
-## Quick start
+## Quick start (Linux)
 
-Use Python 3.10 or newer. Install a PyTorch build suitable for your machine. For CUDA, choose the matching command from the official [PyTorch installation selector](https://pytorch.org/get-started/locally/).
+Use Python 3.10 or newer and a PyTorch build suitable for your machine. For CUDA, choose the matching command from the official [PyTorch installation selector](https://pytorch.org/get-started/locally/).
 
 ```bash
 python -m venv .venv
-```
-
-Activate the environment:
-
-- Linux/macOS: `source .venv/bin/activate`
-- Windows PowerShell: `.venv\Scripts\Activate.ps1`
-
-Install dependencies:
-
-```bash
+source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Prepare training data
+## Run on Android with Termux
 
-The included `data/train.txt` is only a tiny smoke-test corpus. For meaningful experiments, prepare a larger authorized text corpus:
+PyTorch wheels are generally not installed directly into standard Termux's Android/Bionic Python environment. The supported test route is to run an Ubuntu userland inside Termux with `proot-distro`, then install Linux ARM64 PyTorch there. This runs on the device CPU; it is not Android-native acceleration.
 
-```bash
-python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
-```
-
-Copy `data/manifest.example.json` to a dataset-specific manifest and document the real source and license. Keep held-out evaluation text separate from training text.
-
-### Train
+In Termux:
 
 ```bash
-python train.py --config configs/small.json
+pkg update -y
+pkg install proot-distro git -y
+proot-distro install ubuntu
+proot-distro login ubuntu
 ```
 
-For a short pipeline smoke run:
+Inside Ubuntu:
 
 ```bash
-python train.py --config configs/small.json --max-steps 20
+apt update
+apt install -y python3 python3-venv python3-pip git
+git clone https://github.com/NodescaleAi/Cluster-ai.git
+cd Cluster-ai
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-Training writes `artifacts/cluster_ai.pt` (best checkpoint) and `artifacts/metrics.csv` (training and validation metrics).
-
-### Generate
-
-```bash
-python generate.py --checkpoint artifacts/cluster_ai.pt --prompt "Cluster AI" --tokens 120
-```
-
-### Evaluate on held-out text
-
-Use a separate UTF-8 text file that was not used for training:
-
-```bash
-python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
-```
-
-The command writes `artifacts/evaluation.json` containing mean next-token loss, perplexity, evaluated token count, checkpoint metadata, and device. Perplexity is tokenizer- and dataset-dependent; compare results only under matching conditions.
-
-### Run tests
+Run the tests:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the unit tests automatically on pushes and pull requests to `main`.
+Create a tiny smoke-test checkpoint:
+
+```bash
+python train.py --config configs/small.json --max-steps 20
+```
+
+Start the interactive terminal test:
+
+```bash
+python chat.py
+```
+
+Type `/exit` to quit. The included corpus is only a tiny pipeline sample and 20 steps are only a smoke test. Expect poor or nonsensical output; this is not a trained conversational assistant yet.
+
+If PyTorch installation fails on the device, use a supported Linux ARM64 cloud/PC environment for training and inference, then transfer the checkpoint into the repository's `artifacts/` folder. Do not commit large checkpoint files to Git.
+
+## Training and evaluation
+
+Prepare an authorized UTF-8 corpus and document its origin/license using `data/manifest.example.json`:
+
+```bash
+python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
+python train.py --config configs/small.json
+```
+
+Evaluate using a separate held-out text file:
+
+```bash
+python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
+```
+
+Generate a single continuation:
+
+```bash
+python generate.py --checkpoint artifacts/cluster_ai.pt --prompt "Cluster AI" --tokens 120
+```
 
 ## Configuration
 
@@ -156,30 +153,18 @@ Edit `configs/small.json` to change model width, attention heads, layers, contex
 ## Roadmap
 
 - [x] Initial from-scratch Transformer and training pipeline.
-- [x] Fixed-vocabulary multilingual byte tokenizer.
-- [x] Dataset preparation and train/validation safeguards.
-- [x] Reproducible seed, learning-rate schedule, and experiment metrics.
+- [x] UTF-8 byte tokenizer and corpus preparation.
+- [x] Validation safeguards, learning-rate schedule, and experiment metrics.
 - [x] Held-out evaluation and perplexity reporting.
-- [ ] Run and record a baseline experiment on a documented, authorized dataset.
+- [x] Interactive terminal inference.
+- [ ] Train a baseline on a documented, authorized dataset.
 - [ ] Compare byte and subword tokenization.
-- [ ] Evaluate model-size and context-length trade-offs.
 - [ ] Export an inference checkpoint for a mobile runtime.
 - [ ] Build and benchmark the Android application layer.
 
-## Android and cloud plan
-
-**Cloud training:** train and evaluate in a supported Python/PyTorch environment, then keep versioned checkpoints and experiment records.
-
-**Android inference:** a later milestone will convert a trained checkpoint to a mobile-compatible runtime and measure latency and memory use on target devices. The repository does not yet include that Android application.
-
 ## Responsible data and reporting
 
-- Use your own, public-domain, or properly licensed text.
-- Record dataset sources, licenses, preprocessing, and collection dates.
-- Never commit credentials, private data, or confidential documents.
-- Keep evaluation data separate from training data.
-- Report hardware, model parameters, token count, training steps, and evaluation method.
-- Do not describe a low training loss or perplexity score as proof of general intelligence.
+Use only your own, public-domain, or properly licensed text. Record dataset sources, licenses, preprocessing, and collection dates. Never commit credentials, private data, or confidential documents. Keep evaluation data separate from training data. Report hardware, model parameters, token count, training steps, and evaluation method.
 
 ## License
 
