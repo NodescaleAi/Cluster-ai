@@ -8,7 +8,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="Source UTF-8 .txt file")
     parser.add_argument("--output", default="data/train.txt")
-    parser.add_argument("--min-bytes", type=int, default=1024)
+    parser.add_argument("--min-bytes", type=int, default=400)
     args = parser.parse_args()
 
     source = Path(args.input)
