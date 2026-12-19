@@ -5,7 +5,7 @@ import argparse
 import torch
 
 from cluster_ai.model import ClusterLanguageModel
-from cluster_ai.tokenizer import CharTokenizer
+from cluster_ai.tokenizer import ByteTokenizer
 
 
 def main() -> None:
@@ -18,21 +18,19 @@ def main() -> None:
 
     if args.tokens < 0:
         parser.error("--tokens must be zero or greater.")
+    if args.temperature <= 0:
+        parser.error("--temperature must be greater than zero.")
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=True)
-    tokenizer = CharTokenizer.from_dict(checkpoint["tokenizer"])
+    tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model = ClusterLanguageModel(**checkpoint["model_config"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
-    prompt = args.prompt
-    if not prompt:
-        prompt = tokenizer.chars[0]
-    try:
-        input_ids = tokenizer.encode(prompt)
-    except ValueError as exc:
-        parser.error(str(exc))
-    context = torch.tensor([input_ids], dtype=torch.long, device=device)
+    context = torch.tensor(
+        [tokenizer.encode(args.prompt or " ")], dtype=torch.long, device=device
+    )
     output = model.generate(context, args.tokens, args.temperature)[0].tolist()
     print(tokenizer.decode(output))
 
