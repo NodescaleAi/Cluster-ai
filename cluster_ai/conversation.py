@@ -1,8 +1,5 @@
-"""Conversation formatting helpers for Cluster AI.
+"""Conversation formatting helpers with a learned assistant end marker."""
 
-These role markers provide a consistent format for multi-turn dialogue
-training and inference. The model still needs substantial training data.
-"""
 from __future__ import annotations
 
 from typing import Iterable, Mapping
@@ -12,7 +9,8 @@ ROLE_MARKERS = {
     "user": "### User:",
     "assistant": "### Assistant:",
 }
-_STOP_MARKERS = tuple(ROLE_MARKERS.values())
+END_MARKER = "### End:"
+_STOP_MARKERS = (*ROLE_MARKERS.values(), END_MARKER)
 
 
 def format_messages(
@@ -20,7 +18,7 @@ def format_messages(
     *,
     add_assistant_prefix: bool = False,
 ) -> str:
-    """Serialize role/content messages into the training/chat text format."""
+    """Serialize messages; assistant turns end with a learnable text marker."""
     parts: list[str] = []
     for index, message in enumerate(messages):
         if not isinstance(message, Mapping):
@@ -31,14 +29,17 @@ def format_messages(
             raise ValueError(f"message {index} has unsupported role: {role!r}")
         if not isinstance(content, str) or not content.strip():
             raise ValueError(f"message {index} content must be a non-empty string")
-        parts.append(f"{ROLE_MARKERS[role]}\n{content.strip()}")
+        part = f"{ROLE_MARKERS[role]}\n{content.strip()}"
+        if role == "assistant":
+            part += f"\n{END_MARKER}"
+        parts.append(part)
     if add_assistant_prefix:
         parts.append(ROLE_MARKERS["assistant"])
     return "\n".join(parts)
 
 
 def extract_assistant_reply(generated_text: str) -> str:
-    """Keep only the first generated assistant turn."""
+    """Keep only the first assistant reply, excluding its end marker."""
     if not isinstance(generated_text, str):
         raise TypeError("generated_text must be a string")
     end = len(generated_text)
