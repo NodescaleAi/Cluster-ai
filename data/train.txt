@@ -1,7 +1,0 @@
-Cluster AI is an independent language model research project by NodeScaleAI.
-This small sample exists only to test the training pipeline.
-A language model learns statistical patterns from examples of text.
-A transformer reads context and predicts the next token in a sequence.
-Training from scratch begins with randomly initialized model parameters.
-Careful experiments need clean data, validation, and reproducible settings.
-Cluster AI will grow through measured research and engineering.
