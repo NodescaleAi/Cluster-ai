@@ -47,3 +47,19 @@ This file records candidate sources before any text is admitted to a training co
 - No trained checkpoint exists in the repository.
 
 The first practical data milestone is to obtain a small, representative MOT release subset for languages it covers, verify its exact release and attribution requirements, and build a provenance-aware importer. Additional sources are needed for Hindi and for assistant-style supervised examples.
+
+## Hindi source review (v0.11)
+
+Hindi is not covered by the current MOT release list. The following options were reviewed as leads, not approved training inputs:
+
+- **LDC-IL Gold Standard Hindi Raw Text Corpus** — the catalogue describes about 10.3 million words and provides separate non-commercial and commercial user undertakings. Access and use depend on those terms; do not assume it is open or cleared for redistribution/model training. Status: **permission review required**. https://data.ldcil.org/a-gold-standard-hindi-raw-text-corpus
+- **IIT Bombay English-Hindi corpus** — OPUS lists CC BY-NC 4.0 and notes that component corpora retain their own licenses. The non-commercial restriction is not suitable for a commercial product without separate permission. Status: **not approved for commercial training**. https://opus.nlpl.eu/datasets/IITB?pair=en%26hi
+- **Mozilla Data Collective Hindi 10 Million Text Corpus** — its current listing says CC-BY-ND-4.0. No-derivatives terms need legal review for the intended model-training and output use; do not treat it as approved. Status: **not approved pending rights review**. https://mozilladatacollective.com/datasets/cmnx6rab3032gml07xu2xkwym
+- **AI4Bharat IndicCorp** — public project materials describe a Hindi corpus, but the specific data release and applicable terms must be established before use. Status: **license/provenance review required**. https://github.com/AI4Bharat/indicnlp_corpus
+- **HPLT Indic / CoRover** — remains research-only pending source-level rights review, as described above.
+
+No Hindi source is currently approved for this project. A dataset's size, public download link, or host-side license badge is not sufficient evidence of training permission. Before admission, record exact release/version, source-level licenses, permitted use, attribution, redistribution restrictions, and any commercial-use restrictions. If those terms are unclear, exclude the data.
+
+## v0.11 evaluation gate
+
+The repository now includes `validate_multilingual_benchmark.py` and `benchmarks/README.md`. Benchmark JSONL must remain held out from training. Items marked approved require review notes, and the strict validation mode rejects pending or rejected items. The validator verifies schema and metadata only; it cannot certify truth, reviewer competence, or legal rights.
