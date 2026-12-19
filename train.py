@@ -37,7 +37,7 @@ def main() -> None:
     if len(encoded) < int(config["block_size"]) + 2:
         raise ValueError("Training corpus is too short for the configured block_size.")
 
-    split = max(1, int(len(encoded) * 0.9))
+    split = max(1, int(len(encoded) * 0.8))
     train_data = encoded[:split]
     val_data = encoded[split:]
     if len(val_data) <= int(config["block_size"]):
