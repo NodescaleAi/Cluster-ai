@@ -372,3 +372,33 @@ python train.py --config configs/native_cpu.json --overwrite-checkpoints
 ```
 
 The native training launcher does not enable overwrite automatically. This milestone adds persistence safeguards and tests only; it does not train the model, validate model quality, approve dataset records, or change the pending status of the native seed data. A metadata hash detects accidental mismatch; it does not prove who created a checkpoint or whether its training data was appropriate.
+
+
+## Milestone 28 — compatible training resume
+
+Training can now resume from a dedicated `cluster_ai_resume.pt` file. The resume state includes model weights, optimizer state, the next step, best validation loss, and Python/PyTorch (plus CUDA when available) random-number-generator state.
+
+A resume is accepted only when the model configuration, tokenizer, effective training configuration, and exact corpus SHA-256 all match. This prevents accidentally continuing with a different dataset or incompatible settings. Metrics append to the existing CSV instead of being erased.
+
+Example, after a run has produced a resume checkpoint:
+
+```bash
+python train.py --config configs/native_cpu.json \
+  --resume artifacts/native_pretrain/cluster_ai_resume.pt
+```
+
+Resume checkpoints are written after evaluation intervals and at the final step. If a process stops between those saves, work since the last saved interval may need to be repeated. Keep the config and corpus unchanged; the configured maximum step count must also match. This feature does not bypass the native dataset approval gate and does not itself start training.
+
+## Milestone 29 — training run provenance and integrity audit
+
+Every training run now writes an atomic `training_run.json` manifest beside its metrics and checkpoints. It records the exact model/tokenizer/training configuration hashes, corpus hash, device, progress, timestamps, resume count, metrics filename, and hashes of available checkpoint files. The manifest is updated as the run progresses and marked completed only after the final checkpoint is saved.
+
+Audit a completed or interrupted run with:
+
+```bash
+python audit_training_run.py \
+  --manifest artifacts/native_pretrain/training_run.json \
+  --output artifacts/training_run_audit.json
+```
+
+The auditor checks the corpus hash, configuration hashes, metrics schema and step ordering, and every checkpoint hash recorded in the manifest. A completed run must have both best and final checkpoints. These checks establish file consistency, not dataset ownership, truthfulness of human review, training quality, or assistant capability. No native records are automatically approved by this tooling.
