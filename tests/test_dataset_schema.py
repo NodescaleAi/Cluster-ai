@@ -44,7 +44,7 @@ class DatasetSchemaTests(unittest.TestCase):
             root = Path(directory)
             source = root / "legacy.jsonl"
             target = root / "v1.jsonl"
-            source.write_text(json.dumps(self.record()) + "\\n", encoding="utf-8")
+            source.write_text(json.dumps(self.record()) + "\n", encoding="utf-8")
             self.assertEqual(migrate_file(source, target), 1)
             migrated = json.loads(target.read_text(encoding="utf-8"))
             self.assertEqual(migrated["schema_version"], CURRENT_SCHEMA_VERSION)
