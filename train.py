@@ -78,7 +78,6 @@ def main() -> None:
         if not data_manifest.get("training_ready"):
             raise ValueError("Dataset manifest is not marked training_ready; refusing to train.")
         corpus_bytes = Path(config["data_path"]).read_bytes()
-        import hashlib
         if hashlib.sha256(corpus_bytes).hexdigest() != data_manifest.get("corpus_sha256"):
             raise ValueError("Prepared corpus hash does not match its provenance manifest.")
 
