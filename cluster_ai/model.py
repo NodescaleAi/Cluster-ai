@@ -116,7 +116,13 @@ class ClusterLanguageModel(nn.Module):
         logits = self.lm_head(self.final_norm(self.blocks(x)))
         loss = None
         if targets is not None:
-            loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
+            flattened_targets = targets.reshape(-1)
+            if torch.all(flattened_targets == -100):
+                # A fully masked batch has no supervised signal. Return a
+                # differentiable zero instead of NaN from mean cross-entropy.
+                loss = logits.sum() * 0.0
+            else:
+                loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), flattened_targets)
         return logits, loss
 
     @torch.no_grad()
