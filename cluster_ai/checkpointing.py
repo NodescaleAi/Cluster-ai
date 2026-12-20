@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import pickle
 import random
 import tempfile
 from pathlib import Path
@@ -112,7 +113,10 @@ def restore_rng_state(state: dict) -> None:
 
 
 def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> dict:
-    checkpoint = torch.load(path, map_location=map_location, weights_only=True)
+    try:
+        checkpoint = torch.load(path, map_location=map_location, weights_only=True)
+    except (EOFError, pickle.UnpicklingError, RuntimeError) as exc:
+        raise ValueError("Checkpoint file could not be safely decoded.") from exc
     return validate_checkpoint_payload(checkpoint)
 
 
