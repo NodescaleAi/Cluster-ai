@@ -89,6 +89,15 @@ class ModelTests(unittest.TestCase):
         )
         self.assertTrue(torch.allclose(loss, expected))
 
+    def test_all_masked_targets_return_finite_differentiable_zero(self):
+        tokens = torch.randint(0, 256, (2, 8))
+        targets = torch.full_like(tokens, -100)
+        _, loss = self.model(tokens, targets)
+        self.assertTrue(torch.isfinite(loss))
+        self.assertEqual(float(loss.item()), 0.0)
+        loss.backward()
+        self.assertIsNotNone(self.model.lm_head.weight.grad)
+
     def test_causal_attention_does_not_read_future_tokens(self):
         self.model.eval()
         first = torch.tensor([[1, 2, 3, 4, 5, 6, 7, 8]], dtype=torch.long)
