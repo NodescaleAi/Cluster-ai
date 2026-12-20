@@ -291,6 +291,7 @@ def run_training(args) -> dict:
                     "validation_loss": val_loss, "validation_target_tokens": target_tokens,
                 })
                 stream.flush()
+                os.fsync(stream.fileno())
                 print(f"step {step + 1}/{steps} train_loss={final_train_loss:.4f} validation_loss={val_loss:.4f} targets={target_tokens}")
                 if val_loss < best_validation:
                     best_validation = val_loss
