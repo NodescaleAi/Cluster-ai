@@ -10,6 +10,15 @@ from pathlib import Path
 from audit_native_dataset import audit_file
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS
 
+TRANSFORMATION_VERSION = "native-chat-serialization-v1"
+TRANSFORMATION_SPEC = {
+    "version": TRANSFORMATION_VERSION,
+    "encoding": "utf-8",
+    "roles": "cluster_ai.conversation.ROLE_MARKERS",
+    "assistant_terminator": "cluster_ai.conversation.END_MARKER",
+    "whitespace": "strip each message content; preserve internal whitespace",
+}
+
 
 def prepare(input_path: Path, output_path: Path, manifest_path: Path) -> dict:
     audit = audit_file(input_path)
@@ -41,8 +50,11 @@ def prepare(input_path: Path, output_path: Path, manifest_path: Path) -> dict:
     encoded = text.encode("utf-8")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(encoded)
+    transformation_json = json.dumps(TRANSFORMATION_SPEC, sort_keys=True, separators=(",", ":"))
     manifest = {
         "schema_version": 1,
+        "transformation_version": TRANSFORMATION_VERSION,
+        "transformation_spec_sha256": hashlib.sha256(transformation_json.encode("utf-8")).hexdigest(),
         "dataset_id": audit["dataset_id"],
         "source_dataset": str(input_path),
         "source_dataset_sha256": hashlib.sha256(input_path.read_bytes()).hexdigest(),
