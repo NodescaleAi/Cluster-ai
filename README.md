@@ -307,3 +307,10 @@ The standard GitHub Actions test workflow now runs `scripts/smoke_test_model.py`
 This milestone is performed by GitHub Actions; it does not require Termux commands from the project maintainer. It does **not** approve dataset records, prepare a training corpus, or start training. The current native seed records remain pending human review, so the preflight is expected to report training as blocked.
 
 A passing smoke test proves that the code path executes in the GitHub runner environment. It does not prove Android/Termux compatibility, model quality, multilingual competence, or successful native-data training.
+
+
+## Milestone 22 — GitHub-generated native review pack
+
+The GitHub Actions workflow now exports the original native dataset into a spreadsheet-friendly CSV and creates the dataset coverage, audit, and read-only training-preflight reports. It uploads these four files as the `cluster-ai-native-review-pack` workflow artifact for 14 days.
+
+Download the artifact from a successful run's **Actions → workflow run → Artifacts** section. Review every record yourself before making any decision. The workflow only exports and audits; it never fills approval decisions, changes review states, creates a training corpus, or starts training. The current 30 seed records remain pending review, and the preflight is expected to stay blocked until genuine review and rights clearance are completed.
