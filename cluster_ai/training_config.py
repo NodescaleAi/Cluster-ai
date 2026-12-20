@@ -63,7 +63,7 @@ def validate_training_config(config: dict[str, Any]) -> dict[str, Any]:
     number("learning_rate", minimum=0.0, exclusive_min=True)
     number("weight_decay", minimum=0.0)
     number("grad_clip", minimum=0.0, exclusive_min=True)
-    number("dropout", minimum=0.0, maximum=1.0)
+    number("dropout", minimum=0.0, maximum=1.0 - 1e-12)
     if "warmup_steps" in config:
         integer("warmup_steps", minimum=0)
     if "min_lr_ratio" in config:
