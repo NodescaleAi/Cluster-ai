@@ -95,6 +95,25 @@ def load_records(path: Path) -> list[dict]:
     return records
 
 
+def ensure_disjoint_splits(train_records: list[dict], validation_records: list[dict]) -> None:
+    """Reject conversation-level overlap between supervised train and validation."""
+    from validate_conversation_dataset import validate_record
+
+    train_hashes = set()
+    for record in train_records:
+        errors, digest = validate_record(record, require_approved=True)
+        if errors or digest is None:
+            raise ValueError("Training split contains a conversation that failed approval validation.")
+        train_hashes.add(digest)
+
+    for record in validation_records:
+        errors, digest = validate_record(record, require_approved=True)
+        if errors or digest is None:
+            raise ValueError("Validation split contains a conversation that failed approval validation.")
+        if digest in train_hashes:
+            raise ValueError("Conversation-level leakage: a conversation appears in both train and validation splits.")
+
+
 def batch_from_windows(windows, indices, device):
     x = torch.tensor([windows[i][0] for i in indices], dtype=torch.long, device=device)
     y = torch.tensor([windows[i][1] for i in indices], dtype=torch.long, device=device)
@@ -142,6 +161,7 @@ def run_training(args) -> dict:
 
     train_records = load_records(args.train)
     validation_records = load_records(args.validation)
+    ensure_disjoint_splits(train_records, validation_records)
     train_windows = make_windows(train_records, tokenizer, int(model_config["block_size"]))
     validation_windows = make_windows(validation_records, tokenizer, int(model_config["block_size"]))
 
