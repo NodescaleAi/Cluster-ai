@@ -6,6 +6,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import date
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,26 @@ def validate_record(record: Any, line_number: int) -> list[str]:
     if record.get("review_status") == "approved":
         if not isinstance(record.get("review_notes"), str) or not record["review_notes"].strip():
             errors.append(f"{prefix}: approved records require non-empty review_notes")
+        reviewer_id = record.get("reviewer_id")
+        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+            errors.append(f"{prefix}: approved records require a non-empty reviewer_id (use a non-identifying alias)")
+        reviewed_at = record.get("reviewed_at")
+        if not isinstance(reviewed_at, str):
+            errors.append(f"{prefix}: approved records require reviewed_at in YYYY-MM-DD format")
+        else:
+            try:
+                if date.fromisoformat(reviewed_at).isoformat() != reviewed_at:
+                    raise ValueError
+            except ValueError:
+                errors.append(f"{prefix}: reviewed_at must be a valid YYYY-MM-DD date")
+        checklist = record.get("review_checklist")
+        required_checks = ("language_quality", "factual_accuracy", "rubric_fit", "privacy", "rights")
+        if not isinstance(checklist, dict):
+            errors.append(f"{prefix}: approved records require a review_checklist object")
+        else:
+            for check in required_checks:
+                if checklist.get(check) is not True:
+                    errors.append(f"{prefix}: approved records require review_checklist.{check} = true")
     return errors
 
 
