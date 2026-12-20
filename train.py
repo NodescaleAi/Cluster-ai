@@ -173,6 +173,7 @@ def main() -> None:
     resume_path = output_dir / "cluster_ai_resume.pt"
     checkpoint_paths = [output_dir / "cluster_ai_best.pt", output_dir / "cluster_ai.pt"]
     existing_checkpoints = [str(path) for path in checkpoint_paths if path.exists()]
+    best_checkpoint_written = (output_dir / "cluster_ai_best.pt").is_file()
     if existing_checkpoints and not args.overwrite_checkpoints and not is_resuming:
         raise FileExistsError(
             "Refusing to overwrite existing checkpoint(s): " + ", ".join(existing_checkpoints)
@@ -296,8 +297,11 @@ def main() -> None:
                         },
                     }
                     atomic_torch_save(
-                        checkpoint, output_dir / "cluster_ai_best.pt", overwrite=(args.overwrite_checkpoints or is_resuming)
+                        checkpoint,
+                        output_dir / "cluster_ai_best.pt",
+                        overwrite=(args.overwrite_checkpoints or is_resuming or best_checkpoint_written),
                     )
+                    best_checkpoint_written = True
 
             xb, yb = get_batch(train_data)
             _, loss = model(xb, yb)
