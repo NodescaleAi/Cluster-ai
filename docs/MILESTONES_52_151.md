@@ -7,11 +7,11 @@
 
 | # | Milestone | Completion evidence |
 |---:|---|---|
-| 52 | Optimizer and scheduler contract | Unit tests for optimizer state, scheduler boundaries, and invalid combinations. |
-| 53 | Gradient clipping verification | Tests prove clipping activates only when configured and remains finite. |
-| 54 | Loss masking contract | Padding/ignored targets do not contribute to loss or metrics. |
-| 55 | Batch construction invariants | Shape, dtype, range, and empty-batch validation. |
-| 56 | Validation isolation | Tests prove validation never updates model or optimizer state. |
+| 52 | Optimizer and scheduler contract | **Implemented:** cosine/warmup scheduler boundary tests, invalid-setting tests, and SFT optimizer config validation; latest CI run 50657705066 passed. |
+| 53 | Gradient clipping verification | **Implemented:** finite-gradient checks, clipping behavior and unchanged-below-limit tests; latest CI run 50657705066 passed. |
+| 54 | Loss masking contract | **Implemented:** assistant-only SFT targets, ignored-label loss behavior, and target-token-weighted validation; latest CI run 50657705066 passed. |
+| 55 | Batch construction invariants | **Implemented:** SFT batch builder rejects empty, malformed, out-of-range, inconsistent, and target-free windows; verifies tensor shapes and dtypes; latest CI run 50657705066 passed. |
+| 56 | Validation isolation | **Implemented:** evaluation restores the model's prior train/eval mode even on failure; tests verify parameters remain unchanged; latest CI run 50657705066 passed. |
 | 57 | Early stopping policy | Deterministic patience/min-delta behavior with explicit stop reason. |
 | 58 | Training state machine | Legal run transitions enforced; impossible transitions rejected. |
 | 59 | Atomic metrics writing | Interrupted writes cannot leave a silently truncated metrics file. |
