@@ -18,6 +18,32 @@ def load_config(path: str) -> dict:
         return json.load(file)
 
 
+def make_eval_batches(
+    source: torch.Tensor,
+    block_size: int,
+    batch_size: int,
+    num_batches: int,
+    seed: int,
+    device: torch.device,
+) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    """Create fixed validation windows so metrics are comparable across checkpoints."""
+    if source.ndim != 1:
+        raise ValueError("Evaluation source must be a one-dimensional token tensor.")
+    if block_size < 1 or batch_size < 1 or num_batches < 1:
+        raise ValueError("block_size, batch_size, and num_batches must be positive.")
+    if len(source) <= block_size:
+        raise ValueError("Evaluation source must contain more tokens than block_size.")
+    generator = torch.Generator(device="cpu")
+    generator.manual_seed(seed)
+    batches = []
+    for _ in range(num_batches):
+        starts = torch.randint(len(source) - block_size, (batch_size,), generator=generator)
+        x = torch.stack([source[i:i + block_size] for i in starts])
+        y = torch.stack([source[i + 1:i + block_size + 1] for i in starts])
+        batches.append((x.to(device), y.to(device)))
+    return batches
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/small.json")
@@ -74,6 +100,11 @@ def main() -> None:
         y = torch.stack([source[i + 1:i + block_size + 1] for i in starts])
         return x.to(device), y.to(device)
 
+    fixed_validation_batches = make_eval_batches(
+        val_data, block_size, batch_size, int(config["eval_batches"]),
+        seed=seed + 1, device=device,
+    )
+
     model_config = {
         "vocab_size": tokenizer.vocab_size,
         "block_size": block_size,
@@ -95,15 +126,18 @@ def main() -> None:
         results = {}
         for name, source in (("train", train_data), ("validation", val_data)):
             losses = []
-            for _ in range(int(config["eval_batches"])):
-                xb, yb = get_batch(source)
+            if name == "validation":
+                batches = fixed_validation_batches
+            else:
+                batches = [get_batch(source) for _ in range(int(config["eval_batches"]))]
+            for xb, yb in batches:
                 _, loss = model(xb, yb)
                 losses.append(float(loss.item()))
             results[name] = sum(losses) / len(losses)
         model.train()
         return results
 
-    max_steps = args.max_steps or int(config["max_steps"])
+    max_steps = int(config["max_steps"]) if args.max_steps is None else args.max_steps
     if max_steps < 1:
         parser.error("--max-steps must be greater than zero.")
     eval_interval = int(config["eval_interval"])
