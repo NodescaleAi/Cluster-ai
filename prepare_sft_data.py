@@ -13,7 +13,7 @@ from pathlib import Path
 from validate_conversation_dataset import validate_record
 
 
-def split_records(source: Path, validation_fraction: float = 0.1, seed: int = 42):
+def split_records(source: Path, validation_fraction: float = 0.1, seed: int = 42, stratify_language: bool = False):
     if not 0.05 <= validation_fraction <= 0.5:
         raise ValueError("validation fraction must be between 0.05 and 0.5")
     records = []
@@ -34,10 +34,29 @@ def split_records(source: Path, validation_fraction: float = 0.1, seed: int = 42
         records.append(record)
     if len(records) < 2:
         raise ValueError("at least two approved unique conversations are required")
-    indices = list(range(len(records)))
-    random.Random(seed).shuffle(indices)
-    validation_count = max(1, min(len(records) - 1, round(len(records) * validation_fraction)))
-    validation_indices = set(indices[:validation_count])
+    rng = random.Random(seed)
+    if stratify_language:
+        groups = {}
+        for index, record in enumerate(records):
+            language = record.get("metadata", {}).get("language", "unknown")
+            groups.setdefault(language, []).append(index)
+        validation_indices = set()
+        for language in sorted(groups):
+            indices = groups[language][:]
+            rng.shuffle(indices)
+            if len(indices) < 2:
+                continue
+            count = max(1, min(len(indices) - 1, round(len(indices) * validation_fraction)))
+            validation_indices.update(indices[:count])
+        if not validation_indices:
+            indices = list(range(len(records)))
+            rng.shuffle(indices)
+            validation_indices.add(indices[0])
+    else:
+        indices = list(range(len(records)))
+        rng.shuffle(indices)
+        validation_count = max(1, min(len(records) - 1, round(len(records) * validation_fraction)))
+        validation_indices = set(indices[:validation_count])
     train = [record for i, record in enumerate(records) if i not in validation_indices]
     validation = [record for i, record in enumerate(records) if i in validation_indices]
     return train, validation
@@ -49,12 +68,14 @@ def main():
     parser.add_argument("--output-dir", default="data/sft")
     parser.add_argument("--validation-fraction", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--stratify-language", action="store_true",
+                        help="Keep language representation in both splits where a language has at least two records")
     args = parser.parse_args()
     source = Path(args.input)
     if not source.is_file():
         parser.error(f"Input file does not exist: {source}")
     try:
-        train, validation = split_records(source, args.validation_fraction, args.seed)
+        train, validation = split_records(source, args.validation_fraction, args.seed, args.stratify_language)
     except (OSError, UnicodeError, ValueError) as exc:
         parser.error(str(exc))
     output = Path(args.output_dir)
