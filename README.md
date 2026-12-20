@@ -342,3 +342,20 @@ python evaluate.py --checkpoint path/to/checkpoint.pt --text-file path/to/heldou
 ```
 
 This milestone adds evaluation reporting only. It does not train the model, claim benchmark performance, or change the pending review state of the 30 native seed records. The separate Termux CLI project remains out of scope.
+
+
+### Milestone 26 — compatible checkpoint comparisons
+
+Use the Milestone 25 evaluator to create one report per checkpoint, always using the exact same held-out text file and evaluation settings:
+
+```bash
+python evaluate.py --checkpoint artifacts/baseline.pt --text-file data/evaluation/heldout.txt --batch-size 16 --output artifacts/baseline_eval.json
+python evaluate.py --checkpoint artifacts/candidate.pt --text-file data/evaluation/heldout.txt --batch-size 16 --output artifacts/candidate_eval.json
+python compare_evaluations.py --baseline artifacts/baseline_eval.json --candidate artifacts/candidate_eval.json --output artifacts/evaluation_comparison.json
+```
+
+The comparison tool refuses to compare reports if the evaluation-file SHA-256, tokenizer SHA-256, evaluation settings, or evaluated-token count differ. It also rejects a report compared against the same checkpoint. The output includes baseline/candidate checkpoint hashes, mean-loss and perplexity deltas, relative mean-loss change, and warnings when runtime or device differ.
+
+A lower next-token loss is only a narrow language-model metric. It does not prove better chat responses, factual accuracy, safety, helpfulness, or multilingual competence. Hashes identify exact bytes; they do not prove that the held-out data is independent, representative, or rights-cleared. Keep the final benchmark blind and out of training.
+
+This milestone adds comparison tooling and automated tests only. It does not train checkpoints or change any native dataset review status.
