@@ -16,6 +16,7 @@ import torch
 import torch.nn.functional as F
 
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS
+from cluster_ai.early_stopping import EarlyStopping
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
@@ -200,6 +201,15 @@ def validate_sft_config(config: dict) -> dict:
         if invalid:
             relation = "greater than" if exclusive else "at least"
             raise ValueError(f"{name} must be {relation} {minimum}.")
+    patience = config.get("early_stopping_patience")
+    if patience is not None and (type(patience) is not int or patience < 1):
+        raise ValueError("early_stopping_patience must be a positive integer.")
+    if "early_stopping_min_delta" in config:
+        delta = config["early_stopping_min_delta"]
+        if isinstance(delta, bool) or not isinstance(delta, (int, float)) or not math.isfinite(float(delta)) or delta < 0:
+            raise ValueError("early_stopping_min_delta must be a finite non-negative number.")
+        if patience is None:
+            raise ValueError("early_stopping_min_delta requires early_stopping_patience.")
     return config
 
 
@@ -239,6 +249,12 @@ def run_training(args) -> dict:
     metrics_path = output / "sft_metrics.csv"
     best_validation = math.inf
     final_train_loss = math.nan
+    completed_steps = 0
+    stop_reason = "max_steps_reached"
+    early_stopper = (
+        EarlyStopping(config["early_stopping_patience"], config.get("early_stopping_min_delta", 0.0))
+        if "early_stopping_patience" in config else None
+    )
 
     with metrics_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=["step", "train_loss", "validation_loss", "validation_target_tokens"])
@@ -254,6 +270,7 @@ def run_training(args) -> dict:
             loss.backward()
             clip_gradients(model.parameters(), grad_clip)
             optimizer.step()
+            completed_steps = step + 1
             final_train_loss = float(loss.item())
 
             if step % eval_interval == 0 or step == steps - 1:
@@ -285,6 +302,9 @@ def run_training(args) -> dict:
                     temporary = output / "cluster_ai_sft_best.tmp.pt"
                     torch.save(saved, temporary)
                     temporary.replace(output / "cluster_ai_sft_best.pt")
+                if early_stopper is not None and early_stopper.update(val_loss):
+                    stop_reason = "early_stopping_patience_exhausted"
+                    break
 
     final = dict(checkpoint)
     final.update({
@@ -292,9 +312,10 @@ def run_training(args) -> dict:
         "validation_loss": best_validation,
         "sft": {
             "stage": "assistant_token_masked_supervised_finetuning",
-            "optimizer_steps_completed": steps,
+            "optimizer_steps_completed": completed_steps,
             "final_train_loss": final_train_loss,
             "best_validation_loss": best_validation,
+            "stop_reason": stop_reason,
             "train_conversations": len(train_records),
             "validation_conversations": len(validation_records),
             "train_windows": len(train_windows),
@@ -309,7 +330,8 @@ def run_training(args) -> dict:
     report = {
         "status": "training_completed",
         "base_checkpoint": str(args.init_checkpoint),
-        "optimizer_steps_completed": steps,
+        "optimizer_steps_completed": completed_steps,
+        "stop_reason": stop_reason,
         "train_conversations": len(train_records),
         "validation_conversations": len(validation_records),
         "train_windows": len(train_windows),
