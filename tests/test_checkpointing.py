@@ -6,7 +6,11 @@ import torch
 
 from cluster_ai.checkpointing import (
     atomic_torch_save,
+    capture_rng_state,
     checkpoint_metadata,
+    restore_rng_state,
+    stable_json_sha256,
+    validate_resume_payload,
     load_checkpoint,
     validate_checkpoint_payload,
 )
@@ -52,6 +56,61 @@ class CheckpointLifecycleTests(unittest.TestCase):
         payload["model_config"]["block_size"] = 16
         with self.assertRaisesRegex(ValueError, "model_config_sha256"):
             validate_checkpoint_payload(payload)
+
+    def test_resume_payload_requires_exact_run_identity(self):
+        config = {"vocab_size": 256, "block_size": 8}
+        tokenizer = {"type": "utf8_byte", "vocab_size": 256}
+        training = {"seed": 42, "max_steps": 10}
+        corpus_hash = "a" * 64
+        payload = {
+            "resume_schema_version": 1,
+            "resume_metadata": {
+                "model_config_sha256": stable_json_sha256(config),
+                "tokenizer_sha256": stable_json_sha256(tokenizer),
+                "training_config_sha256": stable_json_sha256(training),
+                "corpus_sha256": corpus_hash,
+            },
+            "model_state_dict": {},
+            "optimizer_state_dict": {},
+            "next_step": 4,
+            "rng_state": capture_rng_state(),
+        }
+        validate_resume_payload(
+            payload, model_config=config, tokenizer_config=tokenizer,
+            training_config=training, corpus_sha256=corpus_hash,
+        )
+        with self.assertRaisesRegex(ValueError, "corpus_sha256"):
+            validate_resume_payload(
+                payload, model_config=config, tokenizer_config=tokenizer,
+                training_config=training, corpus_sha256="b" * 64,
+            )
+
+    def test_rejects_invalid_resume_step(self):
+        payload = {
+            "resume_schema_version": 1,
+            "resume_metadata": {
+                "model_config_sha256": "x", "tokenizer_sha256": "x",
+                "training_config_sha256": "x", "corpus_sha256": "x",
+            },
+            "model_state_dict": {}, "optimizer_state_dict": {},
+            "next_step": -1, "rng_state": {},
+        }
+        with self.assertRaisesRegex(ValueError, "next_step"):
+            validate_resume_payload(
+                payload, model_config={}, tokenizer_config={},
+                training_config={}, corpus_sha256="x",
+            )
+
+    def test_rng_state_round_trip(self):
+        import random
+        random.seed(123)
+        torch.manual_seed(123)
+        state = capture_rng_state()
+        expected_python = random.random()
+        expected_torch = torch.rand(1)
+        restore_rng_state(state)
+        self.assertEqual(random.random(), expected_python)
+        self.assertTrue(torch.equal(torch.rand(1), expected_torch))
 
     def test_accepts_legacy_payload_without_metadata(self):
         payload = self.payload()
