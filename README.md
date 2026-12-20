@@ -75,7 +75,7 @@ python review_native_dataset.py export \
   --output artifacts/native_review_sheet.csv
 ```
 
-Review every conversation. Fill `decision` with `approve` or `reject`. An approval requires `yes` in all five columns: `correctness_checked`, `privacy_checked`, `safety_checked`, `language_checked`, and `rights_confirmed`. A reviewer must not mark rights confirmed unless the contributor's rights and the project's intended use are actually established. Add optional notes for rejected or corrected examples.
+Review every conversation. Fill `decision` with `approve` or `reject`. An approval requires `yes` in all six columns: `topic_tags_checked`, `correctness_checked`, `privacy_checked`, `safety_checked`, `language_checked`, and `rights_confirmed`. A reviewer must not mark rights confirmed unless the contributor's rights and the project's intended use are actually established. Add optional notes for rejected or corrected examples.
 
 Apply the completed sheet to a **new** dataset file; the original seed file is not overwritten:
 
@@ -87,6 +87,21 @@ python review_native_dataset.py apply \
 ```
 
 The tool requires exactly one decision for every example and blocks approvals with any unchecked gate. Its checklist records the reviewer's declarations; it cannot independently prove that a review happened or that rights are valid. Keep the reviewed file local until the project owner decides what may be published. Only use an approved, rights-cleared dataset for training.
+
+
+### Milestone 6 — language, topic, and script coverage
+
+The first 30 examples now have **proposed** topic tags. These are annotations for review, not proof that the topics are covered well. Generate a coverage report:
+
+```bash
+python audit_native_coverage.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output artifacts/native_coverage_report.json
+```
+
+The report counts language labels, topic tags, writing-system characters, review states, and assistant-answer byte lengths. It flags missing topic labels and warns when Hindi/Hinglish labels are written only in Latin script. It does not infer language ability from Unicode support.
+
+The topic tags are intentionally marked `proposed_pending_human_review`. Confirm or correct them in the review sheet by setting `topic_tags_checked=yes`; do not treat them as verified until a human checks them. Use the report to decide which subjects and writing systems need original examples next. Keep every new example pending review.
 
 ## Model and tokenizer
 
