@@ -3,7 +3,6 @@
 import argparse
 import json
 import platform
-import statistics
 import time
 from pathlib import Path
 
