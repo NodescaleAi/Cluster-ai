@@ -18,6 +18,7 @@ from cluster_ai.checkpointing import (
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training_config import validate_training_config
+from cluster_ai.training import clip_gradients
 
 
 def load_config(path: str) -> dict:
@@ -307,9 +308,7 @@ def main() -> None:
             _, loss = model(xb, yb)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(
-                model.parameters(), float(config["grad_clip"])
-            )
+            clip_gradients(model.parameters(), float(config["grad_clip"]))
             optimizer.step()
 
             if (step + 1) % eval_interval == 0 or step == max_steps - 1:
