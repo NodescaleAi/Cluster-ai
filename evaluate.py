@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch
 
+from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.evaluation import evaluate_text, sha256_file, sha256_json
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
@@ -35,7 +36,7 @@ def main() -> None:
         parser.error("Evaluation text is empty.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    checkpoint = load_checkpoint(checkpoint_path, map_location=device)
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model_config = checkpoint["model_config"]
     model = ClusterLanguageModel(**model_config).to(device)
