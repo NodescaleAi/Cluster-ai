@@ -146,3 +146,18 @@ The first pack contains 18 slots: six topic areas for each of English (Latin), H
 
 The generated CSV is a collection worksheet only. It is **not** accepted by the training pipeline, does not create JSONL records, and cannot approve examples. A maintainer must transfer genuinely contributed material into the native dataset format, preserve provenance, and complete the existing human review process. All new material starts as pending; no automatic approval or training is performed.
 
+### Milestone 8 — gated contribution import
+
+After contributors complete the CSV, convert it into a **new combined JSONL file**:
+
+```bash
+python import_native_contributions.py \
+  --sheet artifacts/native_contribution_pack.csv \
+  --existing data/native/cluster_native_v1.jsonl \
+  --output data/native/cluster_native_v2_candidate.jsonl
+```
+
+The importer skips untouched blank slots and rejects incomplete rows, unsupported topic labels, invalid language/script pairings, missing contributor/rights declarations, duplicate IDs, and duplicate conversation content. It records the contributor declaration and provenance fields, but does not independently verify identity, ownership, permission, legal rights, factuality, privacy, or safety.
+
+Every imported record is marked `pending_human_review`; topic tags remain proposed. The original dataset is never overwritten, and the candidate output is not automatically training-ready. Run the native dataset audit on the candidate, then export and complete the existing human review process before any training. Do not publish contributor details or private contact information in the dataset.
+
