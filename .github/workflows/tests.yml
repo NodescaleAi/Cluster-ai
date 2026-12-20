@@ -38,6 +38,8 @@ jobs:
         run: python audit_training_run.py --help
       - name: Smoke-test Transformer forward, backward, and generation
         run: python -m scripts.smoke_test_model
+      - name: Audit native tokenizer encoding integrity
+        run: python audit_multilingual_encoding.py --input data/native/cluster_native_v1.jsonl --output artifacts/multilingual_encoding_audit.json
       - name: Audit native dataset without approving or training
         run: |
           python audit_native_dataset.py \
