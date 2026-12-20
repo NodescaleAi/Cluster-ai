@@ -4,6 +4,7 @@ import argparse
 
 import torch
 
+from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 
@@ -18,11 +19,14 @@ def main() -> None:
 
     if args.tokens < 0:
         parser.error("--tokens must be zero or greater.")
-    if args.temperature <= 0:
-        parser.error("--temperature must be greater than zero.")
+    if args.temperature <= 0 or not torch.isfinite(torch.tensor(args.temperature)):
+        parser.error("--temperature must be finite and greater than zero.")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=True)
+    try:
+        checkpoint = load_checkpoint(args.checkpoint, map_location=device)
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.error(f"Invalid or unreadable checkpoint: {exc}")
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model = ClusterLanguageModel(**checkpoint["model_config"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
