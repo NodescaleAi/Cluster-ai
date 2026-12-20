@@ -8,18 +8,29 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
 ALLOWED_ROLES = {"system", "user", "assistant"}
 REQUIRED_METADATA = ("dataset_id", "source", "license", "permission_basis", "review_status")
+UNRESOLVED_RIGHTS_MARKERS = (
+    "pending",
+    "undecided",
+    "decision required",
+    "not yet determined",
+)
 
 
 def _normalized_hash(messages: list[dict[str, Any]]) -> str:
     canonical = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _has_unresolved_rights_decision(license_value: object) -> bool:
+    if not isinstance(license_value, str) or not license_value.strip():
+        return True
+    normalized = license_value.casefold()
+    return any(marker in normalized for marker in UNRESOLVED_RIGHTS_MARKERS)
 
 
 def validate_record(record: Any, *, require_approved: bool = True) -> tuple[list[str], str | None]:
@@ -36,6 +47,8 @@ def validate_record(record: Any, *, require_approved: bool = True) -> tuple[list
             errors.append(f"metadata.{field} must be a non-empty string")
     if require_approved and metadata.get("review_status") != "approved":
         errors.append("metadata.review_status must be 'approved'")
+    if require_approved and _has_unresolved_rights_decision(metadata.get("license")):
+        errors.append("metadata.license has an unresolved rights decision")
     if metadata.get("permission_basis") not in {
         "created_by_contributor", "public_domain", "license_permits_training",
         "written_permission", "explicit_informed_consent"
@@ -78,6 +91,8 @@ def validate_record(record: Any, *, require_approved: bool = True) -> tuple[list
 
 
 def validate_file(path: Path, *, require_approved: bool = True) -> dict[str, Any]:
+    from collections import Counter
+
     counts = Counter()
     seen: set[str] = set()
     duplicates = 0

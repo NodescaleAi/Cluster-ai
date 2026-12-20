@@ -10,10 +10,20 @@ Review the complete dataset before approving any record. Do not bulk-change revi
 python validate_conversation_dataset.py --input data/native/cluster_native_v1.jsonl
 ```
 
-After review, update only the records that have actually been approved, then split whole conversations:
+Export a human-review sheet and apply decisions only to a separate output file:
 
 ```bash
-python prepare_sft_data.py --input data/native/cluster_native_v1.jsonl --output-dir data/sft
+python review_native_dataset.py export --input data/native/cluster_native_v1.jsonl --output artifacts/native_review_sheet.csv
+python review_native_dataset.py apply --input data/native/cluster_native_v1.jsonl --sheet artifacts/native_review_sheet.csv --output artifacts/cluster_native_v1_reviewed.jsonl
+```
+
+Approval requires explicit checks for topic tags, correctness, privacy, safety, language quality, and rights. The native audit also blocks approved records whose license metadata still contains unresolved terms such as `pending`, `undecided`, or `decision required`. These are metadata safeguards, not independent legal verification. Keep supporting rights evidence with the project maintainer.
+
+After review, run the native audit and preflight against the reviewed output before preparing any corpus:
+
+```bash
+python audit_native_dataset.py --input artifacts/cluster_native_v1_reviewed.jsonl --output artifacts/native_dataset_audit.json
+python native_training_preflight.py --dataset artifacts/cluster_native_v1_reviewed.jsonl --config configs/native_cpu.json --output artifacts/native_training_preflight.json
 ```
 
 The split outputs and checkpoints are local artifacts and should remain out of Git.

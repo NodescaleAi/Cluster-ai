@@ -1,4 +1,4 @@
-"""Audit native dataset provenance, structure, language labels, and review state."""
+"""Audit native dataset provenance, structure, language labels, rights, and review state."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,19 @@ ALLOWED_PERMISSION_BASES = {
     "written_permission",
     "explicit_informed_consent",
 }
+UNRESOLVED_RIGHTS_MARKERS = (
+    "pending",
+    "undecided",
+    "decision required",
+    "not yet determined",
+)
+
+
+def _has_unresolved_rights_decision(license_value: object) -> bool:
+    if not isinstance(license_value, str) or not license_value.strip():
+        return True
+    normalized = license_value.casefold()
+    return any(marker in normalized for marker in UNRESOLVED_RIGHTS_MARKERS)
 
 
 def audit_file(path: Path) -> dict:
@@ -28,6 +41,9 @@ def audit_file(path: Path) -> dict:
     seen = set()
     languages = Counter()
     statuses = Counter()
+    licenses = Counter()
+    permission_bases = Counter()
+    unresolved_rights_records = 0
     total = 0
 
     for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -51,8 +67,18 @@ def audit_file(path: Path) -> dict:
         source = metadata.get("source", "")
         if not isinstance(source, str) or not source.startswith(NATIVE_SOURCE_PREFIXES):
             errors.append(f"line {line_number}: source is not marked as original Cluster AI content")
-        if metadata.get("permission_basis") not in ALLOWED_PERMISSION_BASES:
+        permission_basis = metadata.get("permission_basis")
+        if permission_basis not in ALLOWED_PERMISSION_BASES:
             errors.append(f"line {line_number}: unsupported permission_basis")
+        else:
+            permission_bases[str(permission_basis)] += 1
+
+        license_value = metadata.get("license")
+        if isinstance(license_value, str) and license_value.strip():
+            licenses[license_value] += 1
+        if _has_unresolved_rights_decision(license_value):
+            unresolved_rights_records += 1
+
         language = metadata.get("language")
         if not isinstance(language, str) or not language.strip():
             errors.append(f"line {line_number}: metadata.language must be non-empty")
@@ -62,6 +88,10 @@ def audit_file(path: Path) -> dict:
         status = str(metadata.get("review_status", "missing"))
         statuses[status] += 1
         if status == "approved":
+            if _has_unresolved_rights_decision(license_value):
+                errors.append(
+                    f"line {line_number}: approved record has an unresolved license/rights decision"
+                )
             checklist = metadata.get("review_checklist", {})
             if not isinstance(checklist, dict):
                 checklist = {}
@@ -89,12 +119,19 @@ def audit_file(path: Path) -> dict:
         "unique_records": len(seen),
         "language_counts": dict(sorted(languages.items())),
         "review_status_counts": dict(sorted(statuses.items())),
+        "license_counts": dict(sorted(licenses.items())),
+        "permission_basis_counts": dict(sorted(permission_bases.items())),
+        "unresolved_rights_records": unresolved_rights_records,
         "approved_records": approved,
         "pending_or_unapproved_records": pending,
         "errors": errors,
         "passed": total > 0 and not errors,
-        "training_ready": total > 0 and not errors and pending == 0,
-        "note": "Training readiness requires explicit human review checklist evidence, reviewed topic tags, and no pending or rejected records.",
+        "training_ready": total > 0 and not errors and pending == 0 and unresolved_rights_records == 0,
+        "note": (
+            "Training readiness requires explicit human review checklist evidence, reviewed topic tags, "
+            "no pending or rejected records, and a resolved license/rights decision for every record. "
+            "Declared metadata is not independent legal verification."
+        ),
     }
 
 
