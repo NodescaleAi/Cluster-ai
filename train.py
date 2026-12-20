@@ -9,6 +9,7 @@ from pathlib import Path
 
 import torch
 
+from cluster_ai.checkpointing import atomic_torch_save, checkpoint_metadata
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 
@@ -48,6 +49,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/small.json")
     parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--overwrite-checkpoints", action="store_true", help="Explicitly replace existing final/best checkpoint files.")
     args = parser.parse_args()
     config = load_config(args.config)
 
@@ -156,6 +158,13 @@ def main() -> None:
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     log_path = output_dir / "metrics.csv"
+    checkpoint_paths = [output_dir / "cluster_ai_best.pt", output_dir / "cluster_ai.pt"]
+    existing_checkpoints = [str(path) for path in checkpoint_paths if path.exists()]
+    if existing_checkpoints and not args.overwrite_checkpoints:
+        raise FileExistsError(
+            "Refusing to overwrite existing checkpoint(s): " + ", ".join(existing_checkpoints)
+            + ". Re-run with --overwrite-checkpoints only after backing up anything you need."
+        )
     best_val = math.inf
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
 
@@ -199,15 +208,16 @@ def main() -> None:
                         "validation_loss": best_val,
                         "step": step,
                         "parameter_count": parameter_count,
+                        "checkpoint_metadata": checkpoint_metadata(model_config, tokenizer.to_dict()),
                         "data_provenance": {
                             "dataset_id": data_manifest.get("dataset_id") if data_manifest else "legacy_or_unspecified",
                             "corpus_sha256": data_manifest.get("corpus_sha256") if data_manifest else None,
                             "source_dataset_sha256": data_manifest.get("source_dataset_sha256") if data_manifest else None,
                         },
                     }
-                    temporary_path = output_dir / "cluster_ai.tmp.pt"
-                    torch.save(checkpoint, temporary_path)
-                    temporary_path.replace(output_dir / "cluster_ai_best.pt")
+                    atomic_torch_save(
+                        checkpoint, output_dir / "cluster_ai_best.pt", overwrite=args.overwrite_checkpoints
+                    )
 
             xb, yb = get_batch(train_data)
             _, loss = model(xb, yb)
@@ -228,15 +238,16 @@ def main() -> None:
         "step": max_steps - 1,
         "optimizer_steps_completed": max_steps,
         "parameter_count": parameter_count,
+        "checkpoint_metadata": checkpoint_metadata(model_config, tokenizer.to_dict()),
         "data_provenance": {
             "dataset_id": data_manifest.get("dataset_id") if data_manifest else "legacy_or_unspecified",
             "corpus_sha256": data_manifest.get("corpus_sha256") if data_manifest else None,
             "source_dataset_sha256": data_manifest.get("source_dataset_sha256") if data_manifest else None,
         },
     }
-    final_temporary_path = output_dir / "cluster_ai.final.tmp.pt"
-    torch.save(final_checkpoint, final_temporary_path)
-    final_temporary_path.replace(output_dir / "cluster_ai.pt")
+    atomic_torch_save(
+        final_checkpoint, output_dir / "cluster_ai.pt", overwrite=args.overwrite_checkpoints
+    )
 
     print(f"Training finished. Best validation loss: {best_val:.4f}")
     print(f"Final checkpoint: {output_dir / 'cluster_ai.pt'}")
