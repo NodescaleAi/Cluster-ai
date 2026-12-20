@@ -30,6 +30,8 @@ jobs:
         run: sh -n packaging/termux/bin/clusterai
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Run synthetic training recovery integration test
+        run: python -m unittest tests.test_training_recovery -v
       - name: Check evaluation comparison CLI
         run: python compare_evaluations.py --help
       - name: Check training run audit CLI
