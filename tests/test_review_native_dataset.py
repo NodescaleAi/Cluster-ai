@@ -50,6 +50,7 @@ class NativeReviewTests(unittest.TestCase):
         for row in rows:
             row.update({
                 "decision": "approve",
+                "topic_tags_checked": "yes",
                 "correctness_checked": "yes",
                 "privacy_checked": "yes",
                 "safety_checked": "yes",
@@ -72,7 +73,7 @@ class NativeReviewTests(unittest.TestCase):
             rows = list(csv.DictReader(handle))
             fields = rows[0].keys()
         for row in rows:
-            row.update({"decision": "approve", "correctness_checked": "yes",
+            row.update({"decision": "approve", "topic_tags_checked": "yes", "correctness_checked": "yes",
                         "privacy_checked": "yes", "safety_checked": "yes",
                         "language_checked": "yes", "rights_confirmed": "no"})
         with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
