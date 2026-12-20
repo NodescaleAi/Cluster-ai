@@ -153,5 +153,22 @@ class ModelTests(unittest.TestCase):
             self.model.generate(prompt, max_new_tokens=1, stop_sequences=[[]])
 
 
+    def test_context_window_exact_boundary_and_overflow(self):
+        at_limit = torch.randint(0, 256, (1, self.model.block_size))
+        logits, loss = self.model(at_limit, at_limit)
+        self.assertEqual(tuple(logits.shape), (1, self.model.block_size, 256))
+        self.assertTrue(torch.isfinite(loss))
+
+        over_limit = torch.randint(0, 256, (1, self.model.block_size + 1))
+        with self.assertRaisesRegex(ValueError, "exceeds block_size"):
+            self.model(over_limit)
+
+    def test_generation_truncates_context_but_preserves_returned_prompt(self):
+        prompt = torch.randint(0, 256, (1, self.model.block_size + 3))
+        generated = self.model.generate(prompt, max_new_tokens=2, top_k=1)
+        self.assertEqual(tuple(generated.shape), (1, prompt.size(1) + 2))
+        self.assertTrue(torch.equal(generated[:, :prompt.size(1)], prompt))
+
+
 if __name__ == "__main__":
     unittest.main()
