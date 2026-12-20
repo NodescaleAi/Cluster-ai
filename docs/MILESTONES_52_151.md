@@ -40,7 +40,7 @@
 | 72 | Tokenizer fuzz testing | **Implemented:** 500 seeded random Unicode strings round-trip exactly; all 256 single-byte values decode safely; tuple input and multilingual fixtures are covered. CI verification pending for this commit. |
 | 73 | Tokenizer compatibility fixtures | **Implemented:** versioned JSON golden fixtures lock exact ASCII, Hindi and Hinglish UTF-8 token IDs and round-trip decoding; CI verification pending. |
 | 74 | Tokenizer performance baseline | **Implemented:** multilingual benchmark reports encode/decode bytes per second, runtime/platform metadata and round-trip status; timings are explicitly environment-specific. Focused tests added; CI verification pending. |
-| 75 | Context-window boundary tests | Inputs at and beyond block size handled predictably. |
+| 75 | Context-window boundary tests | **Implemented:** model forward accepts exactly block_size and rejects overflow; generation crops attention context while preserving the original prompt in returned tokens. Focused tests added; CI pending. |
 | 76 | Attention mask correctness | Causal attention cannot read future tokens. |
 | 77 | Numerical stability checks | Finite logits/loss/gradients across supported test configurations. |
 | 78 | Initialization diagnostics | Parameter distributions and initialization assumptions reported. |
