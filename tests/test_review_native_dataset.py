@@ -65,6 +65,7 @@ class NativeReviewTests(unittest.TestCase):
         self.assertEqual(apply_review_sheet(self.source, sheet, output), 2)
         result = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
         self.assertTrue(all(x["metadata"]["review_status"] == "approved" for x in result))
+        self.assertTrue(all(x["metadata"]["topic_tag_status"] == "human_reviewed" for x in result))
 
     def test_approval_without_rights_confirmation_is_rejected(self):
         sheet = self.root / "review.csv"
