@@ -3,11 +3,13 @@ import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
 
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
+from cluster_ai.training import clip_gradients
 from train_sft import encode_record, make_windows, run_training
 
 
@@ -82,7 +84,10 @@ class SFTTrainingTests(unittest.TestCase):
                 validation=validation_path, output_dir=output, max_steps=None,
                 seed=9, cpu=True,
             )
-            report = run_training(args)
+            with patch("train_sft.clip_gradients", wraps=clip_gradients) as clipping:
+                report = run_training(args)
+            self.assertEqual(clipping.call_count, 2)
+            self.assertTrue(all(call.args[1] == 1.0 for call in clipping.call_args_list))
             self.assertEqual(report["optimizer_steps_completed"], 2)
             self.assertTrue((output / "cluster_ai_sft.pt").is_file())
             self.assertTrue((output / "cluster_ai_sft_best.pt").is_file())
