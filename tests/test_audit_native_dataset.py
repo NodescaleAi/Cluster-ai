@@ -12,6 +12,7 @@ def item(index, language="en", status="pending_human_review"):
             "dataset_id": "cluster-native-v1",
             "example_id": f"native-{index}",
             "source": "Original seed conversation authored specifically for the Cluster AI project",
+            "author": "Cluster AI synthetic test author",
             "license": "Project-owned original fixture; training permitted",
             "permission_basis": "created_by_contributor",
             "review_status": status,
@@ -85,6 +86,8 @@ class NativeAuditTests(unittest.TestCase):
         row = item(9, status="pending_human_review")
         row["metadata"]["source"] = "Original contributor-authored content submitted specifically for Cluster AI"
         row["metadata"]["permission_basis"] = "written_permission"
+        row["metadata"]["author"] = "contributor-test"
+        row["metadata"]["source_notes"] = "Contributor states this is original work."
         report = audit_file(self.write([row]))
         self.assertTrue(report["passed"])
         self.assertFalse(report["training_ready"])
