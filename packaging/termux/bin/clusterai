@@ -7,9 +7,14 @@ if [ ! -d "$APP_DIR" ]; then
   echo "Cluster AI files not found at $APP_DIR." >&2
   exit 1
 fi
+if [ "${1:-}" = "--doctor" ]; then
+  shift
+  exec "$PYTHON" "$APP_DIR/termux_doctor.py" --app-dir "$APP_DIR" "$@"
+fi
 if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
-  echo "PyTorch is missing. This Termux build needs a supported Android/aarch64 PyTorch package or wheel." >&2
-  echo "The CLI wrapper exists, but inference cannot run without PyTorch." >&2
+  echo "PyTorch is missing or cannot load on this Termux installation." >&2
+  echo "Run: clusterai --doctor" >&2
   exit 2
 fi
-exec "$PYTHON" "$APP_DIR/chat.py" "$@"
+CHECKPOINT="${CLUSTERAI_CHECKPOINT:-$HOME/.clusterai/cluster_ai.pt}"
+exec "$PYTHON" "$APP_DIR/chat.py" --checkpoint "$CHECKPOINT" "$@"
