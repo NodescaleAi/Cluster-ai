@@ -14,6 +14,7 @@ import torch
 
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS, extract_assistant_reply
 from cluster_ai.model import ClusterLanguageModel
+from cluster_ai.generation_metrics import generation_diagnostics
 from cluster_ai.tokenizer import ByteTokenizer
 from validate_multilingual_benchmark import validate_file
 
@@ -45,8 +46,9 @@ def generate_answer(model, tokenizer, prompt: str, max_new_tokens: int, device,
         context, max_new_tokens=max_new_tokens, temperature=temperature,
         top_k=top_k, repetition_penalty=1.08, stop_sequences=stops,
     )[0].tolist()
-    continuation = tokenizer.decode(generated[len(input_ids):])
-    return extract_assistant_reply(continuation)
+    generated_ids = generated[len(input_ids):]
+    continuation = tokenizer.decode(generated_ids)
+    return extract_assistant_reply(continuation), generation_diagnostics(generated_ids)
 
 
 def run_evaluation(args) -> dict:
@@ -66,7 +68,9 @@ def run_evaluation(args) -> dict:
 
     results = []
     for index, record in enumerate(records):
-        answer = generate_answer(
+        # Each prompt gets a stable independent RNG stream for repeatable comparisons.
+        torch.manual_seed(args.seed + index)
+        answer, diagnostics = generate_answer(
             model, tokenizer, record["prompt"], args.max_new_tokens, device,
             args.temperature, args.top_k,
         )
@@ -75,6 +79,7 @@ def run_evaluation(args) -> dict:
             "language": record["language"],
             "prompt": record["prompt"],
             "generated_answer": answer,
+            "generation_diagnostics": diagnostics,
             "reference_answer": record["reference_answer"],
             "rubric": record["rubric"],
             "source": record["source"],
@@ -92,6 +97,8 @@ def run_evaluation(args) -> dict:
         "max_new_tokens": args.max_new_tokens,
         "temperature": args.temperature,
         "top_k": args.top_k,
+        "seed": args.seed,
+        "generation_diagnostics_note": "Token repetition metrics are descriptive only and do not measure factuality, helpfulness, or language quality.",
         "results": results,
         "limitations": [
             "No automatic semantic correctness score is calculated.",
