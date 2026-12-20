@@ -314,3 +314,10 @@ A passing smoke test proves that the code path executes in the GitHub runner env
 The GitHub Actions workflow now exports the original native dataset into a spreadsheet-friendly CSV and creates the dataset coverage, audit, and read-only training-preflight reports. It uploads these four files as the `cluster-ai-native-review-pack` workflow artifact for 14 days.
 
 Download the artifact from a successful run's **Actions → workflow run → Artifacts** section. Review every record yourself before making any decision. The workflow only exports and audits; it never fills approval decisions, changes review states, creates a training corpus, or starts training. The current 30 seed records remain pending review, and the preflight is expected to stay blocked until genuine review and rights clearance are completed.
+
+
+## Milestone 23 — Review-pack integrity verification
+
+The workflow now verifies that the exported CSV contains every source example exactly once, preserves each record's language, conversation, and proposed topic tags, and leaves every reviewer decision/checklist/notes field blank. Dedicated tests cover a valid export and reject edited content, missing records, and pre-filled approval fields. This protects the review handoff from accidental omissions or accidental approvals; it does not replace a human review.
+
+The Transformer smoke test is invoked as a Python module so the repository root is available for imports in GitHub Actions. A successful smoke test still means execution only, not dataset training or demonstrated response quality.
