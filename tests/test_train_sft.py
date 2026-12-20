@@ -192,6 +192,11 @@ class SFTTrainingTests(unittest.TestCase):
             self.assertEqual(clipping.call_count, 2)
             self.assertTrue(all(call.args[1] == 1.0 for call in clipping.call_args_list))
             self.assertEqual(report["optimizer_steps_completed"], 2)
+            self.assertEqual(report["run_state"], "completed")
+            self.assertEqual(report["run_state_history"], [
+                "created", "training", "validating", "training",
+                "validating", "training", "completed",
+            ])
             self.assertTrue((output / "cluster_ai_sft.pt").is_file())
             self.assertTrue((output / "cluster_ai_sft_best.pt").is_file())
             self.assertTrue((output / "sft_metrics.csv").is_file())
