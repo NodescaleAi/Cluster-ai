@@ -154,6 +154,44 @@ class SFTTrainingTests(unittest.TestCase):
             evaluate(model, [], 0, torch.device("cpu"))
         self.assertTrue(model.training)
 
+    def test_failed_sft_run_does_not_replace_published_metrics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model_config = {
+                "vocab_size": 256, "block_size": 64, "n_embd": 8,
+                "n_head": 2, "n_layer": 1, "dropout": 0.0,
+            }
+            model = ClusterLanguageModel(**model_config)
+            base_path = root / "base.pt"
+            torch.save({
+                "model_state_dict": model.state_dict(),
+                "model_config": model_config,
+                "tokenizer": ByteTokenizer().to_dict(),
+            }, base_path)
+            train_path = root / "train.jsonl"
+            validation_path = root / "validation.jsonl"
+            train_path.write_text("".join(json.dumps(approved_record(i)) + "\\n" for i in range(4)), encoding="utf-8")
+            validation_path.write_text("".join(json.dumps(approved_record(i + 10)) + "\\n" for i in range(2)), encoding="utf-8")
+            config_path = root / "sft.json"
+            config_path.write_text(json.dumps({
+                "batch_size": 2, "max_steps": 1, "learning_rate": 0.0001,
+                "weight_decay": 0.0, "grad_clip": 1.0, "eval_interval": 1,
+            }), encoding="utf-8")
+            output = root / "output"
+            output.mkdir()
+            published_metrics = output / "sft_metrics.csv"
+            published_metrics.write_text("previous successful run\\n", encoding="utf-8")
+            args = Namespace(
+                config=config_path, init_checkpoint=base_path, train=train_path,
+                validation=validation_path, output_dir=output, max_steps=None,
+                seed=9, cpu=True,
+            )
+            with patch("train_sft.evaluate", side_effect=RuntimeError("synthetic validation failure")):
+                with self.assertRaisesRegex(RuntimeError, "synthetic validation failure"):
+                    run_training(args)
+            self.assertEqual(published_metrics.read_text(encoding="utf-8"), "previous successful run\\n")
+            self.assertTrue((output / "sft_metrics.csv.tmp").is_file())
+
     def test_runs_tiny_cpu_sft_and_saves_updated_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
