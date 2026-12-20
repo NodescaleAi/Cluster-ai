@@ -29,6 +29,7 @@ def audit_file(path: Path) -> dict:
     counts = defaultdict(Counter)
     records_by_language = Counter()
     missing_language = []
+    warnings = []
     total = 0
     for line_no, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw.strip():
@@ -58,14 +59,12 @@ def audit_file(path: Path) -> dict:
                     record_scripts[label] += 1
         example_id = record["metadata"].get("example_id", f"line-{line_no}")
         if language == "hi" and record_scripts["Latin"] > 0 and record_scripts["Devanagari"] == 0:
-            warnings_for_record = f"hi example {example_id}: Latin-only text; review whether this is romanized Hindi."
-            record_warnings.append(warnings_for_record)
+            warnings.append(f"hi example {example_id}: Latin-only text; review whether this is romanized Hindi.")
         total += 1
     if not total:
         raise ValueError("dataset contains no records")
 
     languages = {}
-    warnings = []
     for language in sorted(records_by_language):
         script_counts = counts[language]
         letters = sum(script_counts.values())
