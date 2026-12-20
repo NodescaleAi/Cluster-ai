@@ -25,6 +25,12 @@ def benchmark_record(item_id="hi-001", status="approved"):
         },
         "review_status": status,
         "review_notes": "Reviewed as a structural test fixture." if status == "approved" else "",
+        "reviewer_id": "unit-test-reviewer" if status == "approved" else "",
+        "reviewed_at": "2026-12-20" if status == "approved" else "",
+        "review_checklist": ({
+            "language_quality": True, "factual_accuracy": True, "rubric_fit": True,
+            "privacy": True, "rights": True,
+        } if status == "approved" else {}),
     }
 
 
