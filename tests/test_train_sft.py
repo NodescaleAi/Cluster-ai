@@ -10,7 +10,7 @@ import torch
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
-from train_sft import encode_record, make_windows, run_training
+from train_sft import encode_record, ensure_disjoint_splits, make_windows, run_training
 
 
 def approved_record(index):
@@ -30,6 +30,14 @@ def approved_record(index):
 
 
 class SFTTrainingTests(unittest.TestCase):
+    def test_rejects_same_conversation_in_train_and_validation(self):
+        record = approved_record(1)
+        with self.assertRaisesRegex(ValueError, "conversation-level leakage"):
+            ensure_disjoint_splits([record], [dict(record)])
+
+    def test_allows_disjoint_conversations(self):
+        ensure_disjoint_splits([approved_record(1)], [approved_record(2)])
+
     def test_only_assistant_content_and_end_marker_are_targets(self):
         record = approved_record(1)
         tokenizer = ByteTokenizer()
