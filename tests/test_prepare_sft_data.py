@@ -38,6 +38,28 @@ class SFTSplitTests(unittest.TestCase):
             self.assertFalse(train_ids & val_ids)
             self.assertEqual(len(val_a), 4)
 
+    def test_language_stratified_split_keeps_languages_in_both_sets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = [record(i) for i in range(8)]
+            for index, row in enumerate(rows):
+                row["metadata"]["language"] = "hi" if index < 4 else "en"
+            source = self.write_source(directory, rows)
+            train, validation = split_records(source, 0.25, 11, stratify_language=True)
+            train_languages = {row["metadata"]["language"] for row in train}
+            validation_languages = {row["metadata"]["language"] for row in validation}
+            self.assertEqual(train_languages, {"en", "hi"})
+            self.assertEqual(validation_languages, {"en", "hi"})
+
+    def test_language_stratification_keeps_singleton_language_in_train(self):
+        with tempfile.TemporaryDirectory() as directory:
+            rows = [record(i) for i in range(4)]
+            for index, row in enumerate(rows):
+                row["metadata"]["language"] = "rare" if index == 0 else "en"
+            source = self.write_source(directory, rows)
+            train, validation = split_records(source, 0.25, 11, stratify_language=True)
+            self.assertIn("rare", {row["metadata"]["language"] for row in train})
+            self.assertNotIn("rare", {row["metadata"]["language"] for row in validation})
+
     def test_rejects_duplicate_or_unapproved_data(self):
         with tempfile.TemporaryDirectory() as directory:
             item = record(1)
