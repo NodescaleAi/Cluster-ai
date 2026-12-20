@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 FIELDS = [
-    "example_id", "language", "conversation", "decision", "correctness_checked",
+    "example_id", "language", "conversation", "proposed_topics", "decision", "topic_tags_checked", "correctness_checked",
     "privacy_checked", "safety_checked", "language_checked", "rights_confirmed",
     "reviewer_notes",
 ]
@@ -45,6 +45,8 @@ def export_review_sheet(source: Path, destination: Path) -> int:
                 "example_id": metadata["example_id"],
                 "language": metadata.get("language", ""),
                 "conversation": conversation,
+                "proposed_topics": ";".join(metadata.get("topic_tags", [])),
+                "topic_tags_checked": "",
                 "decision": "",
                 "correctness_checked": "",
                 "privacy_checked": "",
@@ -76,7 +78,7 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
                 raise ValueError(f"row {row_no}: decision must be approve or reject")
             if decision == "approve":
                 failed = [key for key in (
-                    "correctness_checked", "privacy_checked", "safety_checked",
+                    "topic_tags_checked", "correctness_checked", "privacy_checked", "safety_checked",
                     "language_checked", "rights_confirmed"
                 ) if row.get(key, "").strip().lower() not in YES]
                 if failed:
@@ -94,6 +96,7 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
         metadata["review_status"] = "approved" if decision == "approve" else "rejected"
         metadata["review_notes"] = notes
         metadata["review_checklist"] = {
+            "topic_tags": decision == "approve",
             "correctness": decision == "approve",
             "privacy": decision == "approve",
             "safety": decision == "approve",
