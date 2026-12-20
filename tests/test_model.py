@@ -43,6 +43,40 @@ class ModelTests(unittest.TestCase):
         self.assertIsNotNone(loss)
         self.assertTrue(torch.isfinite(loss))
 
+
+    def test_forward_rejects_invalid_input_contracts(self):
+        with self.assertRaisesRegex(ValueError, "two-dimensional"):
+            self.model(torch.zeros(8, dtype=torch.long))
+        with self.assertRaisesRegex(ValueError, "torch.long"):
+            self.model(torch.zeros((1, 4), dtype=torch.int32))
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            self.model(torch.full((1, 4), 256, dtype=torch.long))
+        with self.assertRaisesRegex(ValueError, "same shape"):
+            self.model(torch.zeros((1, 4), dtype=torch.long), torch.zeros((1, 3), dtype=torch.long))
+
+    def test_loss_ignores_masked_targets(self):
+        self.model.eval()
+        tokens = torch.randint(0, 256, (2, 8))
+        targets = tokens.clone()
+        targets[:, -2:] = -100
+        _, loss = self.model(tokens, targets)
+        logits, _ = self.model(tokens)
+        expected = torch.nn.functional.cross_entropy(
+            logits[:, :-2, :].reshape(-1, 256),
+            targets[:, :-2].reshape(-1),
+        )
+        self.assertTrue(torch.allclose(loss, expected))
+
+    def test_causal_attention_does_not_read_future_tokens(self):
+        self.model.eval()
+        first = torch.tensor([[1, 2, 3, 4, 5, 6, 7, 8]], dtype=torch.long)
+        changed_future = first.clone()
+        changed_future[:, 5:] = torch.tensor([90, 91, 92])
+        with torch.no_grad():
+            logits_a, _ = self.model(first)
+            logits_b, _ = self.model(changed_future)
+        self.assertTrue(torch.allclose(logits_a[:, :5], logits_b[:, :5], atol=1e-6))
+
     def test_generation_length(self):
         prompt = torch.zeros((1, 3), dtype=torch.long)
         generated = self.model.generate(prompt, max_new_tokens=2)
