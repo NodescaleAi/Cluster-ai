@@ -228,3 +228,24 @@ python -m unittest tests.test_generation_metrics tests.test_evaluate_benchmark -
 ```
 
 Repetition penalties and sampling settings can change surface patterns, but they cannot create missing knowledge or repair an inadequate dataset. Do not tune against the held-out benchmark itself; use a separate development set for iterative tuning, and keep the final benchmark blind.
+
+
+### Milestone 13 — blind review and evaluation provenance
+
+The benchmark evaluator now writes two separate files:
+
+- `artifacts/benchmark_review.json`: prompts, generated answers, rubrics, and token diagnostics. It intentionally excludes reference answers.
+- `artifacts/benchmark_review_answer_key.json`: matching IDs and reference answers. Keep this file restricted until blind review is complete.
+
+Example:
+
+```bash
+python evaluate_benchmark.py \
+  --checkpoint artifacts/cluster_ai.pt \
+  --benchmark data/evaluation/native_eval_v1.jsonl \
+  --output artifacts/benchmark_review.json \
+  --answer-key-output artifacts/restricted/benchmark_answer_key.json \
+  --seed 42 --cpu
+```
+
+Both reports are linked by the benchmark SHA-256 digest. The blind report also records the checkpoint SHA-256 digest, so reviewers can identify the exact checkpoint and benchmark used. Hashes establish file identity, not data quality, provenance truth, or model capability. Store the answer key in a restricted location and do not share it with reviewers before they finish their independent assessment.
