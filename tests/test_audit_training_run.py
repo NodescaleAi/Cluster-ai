@@ -45,7 +45,7 @@ class TrainingRunAuditTests(unittest.TestCase):
             corpus = root / "corpus.txt"
             corpus.write_text("stable corpus", encoding="utf-8")
             metrics = root / "metrics.csv"
-            metrics.write_text("step,train_loss,validation_loss,learning_rate\\n0,1.0,1.1,0.001\\n", encoding="utf-8")
+            metrics.write_text("step,train_loss,validation_loss,learning_rate\n0,1.0,1.1,0.001\n", encoding="utf-8")
             checkpoint = root / "best.pt"
             checkpoint.write_bytes(b"original checkpoint")
             manifest = {
