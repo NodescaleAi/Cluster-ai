@@ -51,15 +51,21 @@ class BenchmarkEvaluationTests(unittest.TestCase):
             args = Namespace(
                 checkpoint=checkpoint, benchmark=benchmark, output=output,
                 max_new_tokens=3, temperature=1.0, top_k=8, seed=7, cpu=True,
+                answer_key_output=None,
             )
             summary = run_evaluation(args)
             saved = json.loads(output.read_text(encoding="utf-8"))
+            answer_key = json.loads((root / "review_answer_key.json").read_text(encoding="utf-8"))
             self.assertEqual(summary["status"], "generated_for_human_review")
             self.assertEqual(saved["records"], 1)
             self.assertEqual(saved["results"][0]["id"], "hi-001")
             self.assertIn("generated_answer", saved["results"][0])
             self.assertIn("generation_diagnostics", saved["results"][0])
             self.assertEqual(saved["seed"], 7)
+            self.assertNotIn("reference_answer", saved["results"][0])
+            self.assertEqual(answer_key["records"][0]["reference_answer"], "भारत की राजधानी नई दिल्ली है।")
+            self.assertEqual(saved["benchmark_sha256"], answer_key["benchmark_sha256"])
+            self.assertEqual(len(saved["checkpoint_sha256"]), 64)
             self.assertEqual(saved["results"][0]["review_status"], "pending_human_model_output_review")
             self.assertTrue(saved["limitations"])
 
