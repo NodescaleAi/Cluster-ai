@@ -30,3 +30,14 @@ jobs:
         run: sh -n packaging/termux/bin/clusterai
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Smoke-test Transformer forward, backward, and generation
+        run: python scripts/smoke_test_model.py
+      - name: Audit native dataset without approving or training
+        run: |
+          python audit_native_dataset.py \
+            --input data/native/cluster_native_v1.jsonl \
+            --output artifacts/native_dataset_audit.json
+          python native_training_preflight.py \
+            --dataset data/native/cluster_native_v1.jsonl \
+            --config configs/native_cpu.json \
+            --output artifacts/native_training_preflight.json
