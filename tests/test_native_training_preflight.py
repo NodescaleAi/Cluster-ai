@@ -1,0 +1,75 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from native_training_preflight import run_preflight
+
+
+def record(item_id, status="approved"):
+    return {
+        "metadata": {
+            "dataset_id": "cluster-native-v1",
+            "example_id": item_id,
+            "source": "Original seed conversation authored specifically for the Cluster AI project",
+            "author": "Cluster AI project seed content",
+            "license": "Project-owned original fixture",
+            "permission_basis": "created_by_contributor",
+            "review_status": status,
+            "language": "en",
+        },
+        "messages": [
+            {"role": "user", "content": "What is a model?"},
+            {"role": "assistant", "content": "A model learns patterns from examples."},
+        ],
+    }
+
+
+class NativeTrainingPreflightTests(unittest.TestCase):
+    def write_inputs(self, root, status):
+        dataset = root / "native.jsonl"
+        dataset.write_text(json.dumps(record("fixture-1", status)) + "\n", encoding="utf-8")
+        config = root / "native_cpu.json"
+        config.write_text(json.dumps({
+            "dataset_id": "cluster-native-v1",
+            "data_path": "data/native/native_pretrain.txt",
+            "data_manifest_path": "artifacts/native_corpus_manifest.json",
+            "max_steps": 100,
+        }), encoding="utf-8")
+        return dataset, config
+
+    def test_pending_dataset_blocks_training(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset, config = self.write_inputs(root, "pending_human_review")
+            report = run_preflight(dataset, config)
+            self.assertFalse(report["training_ready"])
+            self.assertEqual(report["status"], "blocked")
+            self.assertTrue(any("pending or unapproved" in item for item in report["blockers"]))
+
+    def test_approved_dataset_and_matching_config_pass_preflight(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset, config = self.write_inputs(root, "approved")
+            report = run_preflight(dataset, config)
+            self.assertTrue(report["training_ready"])
+            self.assertEqual(report["status"], "ready_for_corpus_preparation")
+            self.assertFalse(report["blockers"])
+
+    def test_dataset_config_mismatch_blocks_training(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset, config = self.write_inputs(root, "approved")
+            config.write_text(json.dumps({
+                "dataset_id": "not-native",
+                "data_path": "corpus.txt",
+                "data_manifest_path": "manifest.json",
+                "max_steps": 100,
+            }), encoding="utf-8")
+            report = run_preflight(dataset, config)
+            self.assertFalse(report["training_ready"])
+            self.assertTrue(any("dataset_id" in item for item in report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
