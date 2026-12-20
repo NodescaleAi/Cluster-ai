@@ -53,6 +53,23 @@ class SFTTrainingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_sft_config(candidate)
 
+    def test_sft_config_validates_optional_early_stopping(self):
+        base = {
+            "batch_size": 4, "max_steps": 20, "eval_interval": 5,
+            "learning_rate": 1e-4, "weight_decay": 0.01, "grad_clip": 1.0,
+        }
+        valid = dict(base, early_stopping_patience=3, early_stopping_min_delta=0.01)
+        self.assertIs(validate_sft_config(valid), valid)
+        for extra in (
+            {"early_stopping_patience": 0},
+            {"early_stopping_patience": True},
+            {"early_stopping_min_delta": 0.1},
+            {"early_stopping_patience": 2, "early_stopping_min_delta": -0.1},
+        ):
+            with self.subTest(extra=extra):
+                with self.assertRaises(ValueError):
+                    validate_sft_config(dict(base, **extra))
+
     def test_sft_config_requires_object(self):
         with self.assertRaisesRegex(ValueError, "JSON object"):
             validate_sft_config([])
