@@ -1,4 +1,4 @@
-"""Audit the provenance, structure, language labels, and review state of native data."""
+"""Audit native dataset provenance, structure, language labels, and review state."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,17 @@ from pathlib import Path
 from validate_conversation_dataset import validate_record
 
 NATIVE_DATASET_ID = "cluster-native-v1"
-NATIVE_SOURCE_PREFIXES = (\n    "Original seed conversation authored specifically for the Cluster AI project",\n    "Original contributor-authored content submitted specifically for Cluster AI",\n)\nALLOWED_PERMISSION_BASES = {\n    "created_by_contributor", "public_domain", "license_permits_training",\n    "written_permission", "explicit_informed_consent",\n}
+NATIVE_SOURCE_PREFIXES = (
+    "Original seed conversation authored specifically for the Cluster AI project",
+    "Original contributor-authored content submitted specifically for Cluster AI",
+)
+ALLOWED_PERMISSION_BASES = {
+    "created_by_contributor",
+    "public_domain",
+    "license_permits_training",
+    "written_permission",
+    "explicit_informed_consent",
+}
 
 
 def audit_file(path: Path) -> dict:
@@ -18,6 +28,7 @@ def audit_file(path: Path) -> dict:
     languages = Counter()
     statuses = Counter()
     total = 0
+
     for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw.strip():
             continue
@@ -27,15 +38,17 @@ def audit_file(path: Path) -> dict:
         except json.JSONDecodeError as exc:
             errors.append(f"line {line_number}: invalid JSON: {exc.msg}")
             continue
+
         record_errors, digest = validate_record(record, require_approved=False)
         errors.extend(f"line {line_number}: {error}" for error in record_errors)
         metadata = record.get("metadata", {}) if isinstance(record, dict) else {}
         if metadata.get("dataset_id") != NATIVE_DATASET_ID:
             errors.append(f"line {line_number}: unexpected dataset_id")
-        if not str(metadata.get("source", "")).startswith(NATIVE_SOURCE_PREFIX):
-            errors.append(f"line {line_number}: source is not marked as original Cluster AI seed content")
-        if metadata.get("permission_basis") != "created_by_contributor":
-            errors.append(f"line {line_number}: native seed must declare created_by_contributor")
+        source = metadata.get("source", "")
+        if not isinstance(source, str) or not source.startswith(NATIVE_SOURCE_PREFIXES):
+            errors.append(f"line {line_number}: source is not marked as original Cluster AI content")
+        if metadata.get("permission_basis") not in ALLOWED_PERMISSION_BASES:
+            errors.append(f"line {line_number}: unsupported permission_basis")
         language = metadata.get("language")
         if not isinstance(language, str) or not language.strip():
             errors.append(f"line {line_number}: metadata.language must be non-empty")
@@ -75,7 +88,7 @@ def main() -> None:
         parser.error(f"Input file does not exist: {args.input}")
     report = audit_file(args.input)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if not report["passed"] or (args.require_training_ready and not report["training_ready"]):
         raise SystemExit(1)
