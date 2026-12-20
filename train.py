@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import random
@@ -9,7 +10,10 @@ from pathlib import Path
 
 import torch
 
-from cluster_ai.checkpointing import atomic_torch_save, checkpoint_metadata
+from cluster_ai.checkpointing import (
+    atomic_torch_save, capture_rng_state, checkpoint_metadata, load_checkpoint,
+    restore_rng_state, stable_json_sha256, validate_resume_payload,
+)
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 
@@ -50,6 +54,7 @@ def main() -> None:
     parser.add_argument("--config", default="configs/small.json")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--overwrite-checkpoints", action="store_true", help="Explicitly replace existing final/best checkpoint files.")
+    parser.add_argument("--resume", type=Path, default=None, help="Resume from a compatible training-resume checkpoint.")
     args = parser.parse_args()
     config = load_config(args.config)
 
@@ -76,7 +81,10 @@ def main() -> None:
         if hashlib.sha256(corpus_bytes).hexdigest() != data_manifest.get("corpus_sha256"):
             raise ValueError("Prepared corpus hash does not match its provenance manifest.")
 
-    text = Path(config["data_path"]).read_text(encoding="utf-8")
+    corpus_path = Path(config["data_path"])
+    corpus_bytes = corpus_path.read_bytes()
+    corpus_sha256 = hashlib.sha256(corpus_bytes).hexdigest()
+    text = corpus_bytes.decode("utf-8")
     if not text.strip():
         raise ValueError("Training corpus is empty. Prepare a UTF-8 text corpus first.")
 
@@ -160,12 +168,32 @@ def main() -> None:
     log_path = output_dir / "metrics.csv"
     checkpoint_paths = [output_dir / "cluster_ai_best.pt", output_dir / "cluster_ai.pt"]
     existing_checkpoints = [str(path) for path in checkpoint_paths if path.exists()]
-    if existing_checkpoints and not args.overwrite_checkpoints:
+    if existing_checkpoints and not args.overwrite_checkpoints and not is_resuming:
         raise FileExistsError(
             "Refusing to overwrite existing checkpoint(s): " + ", ".join(existing_checkpoints)
             + ". Re-run with --overwrite-checkpoints only after backing up anything you need."
         )
-    best_val = math.inf
+    start_step = 0
+    is_resuming = args.resume is not None
+    resume_path = output_dir / "cluster_ai_resume.pt"
+    if is_resuming:
+        resume_payload = torch.load(args.resume, map_location=device, weights_only=True)
+        validate_resume_payload(
+            resume_payload,
+            model_config=model_config,
+            tokenizer_config=tokenizer.to_dict(),
+            training_config=config,
+            corpus_sha256=corpus_sha256,
+        )
+        model.load_state_dict(resume_payload["model_state_dict"], strict=True)
+        optimizer.load_state_dict(resume_payload["optimizer_state_dict"])
+        start_step = resume_payload["next_step"]
+        best_val = float(resume_payload.get("best_validation_loss", math.inf))
+        if not math.isfinite(best_val) and best_val != math.inf:
+            raise ValueError("Resume checkpoint best_validation_loss must be finite or infinity.")
+        restore_rng_state(resume_payload["rng_state"])
+        if start_step > max_steps:
+            raise ValueError("Resume checkpoint is beyond configured max_steps.")
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
 
     print(f"Tokenizer: UTF-8 bytes ({tokenizer.vocab_size} tokens)")
@@ -179,7 +207,7 @@ def main() -> None:
         )
         writer.writeheader()
 
-        for step in range(max_steps):
+        for step in range(start_step, max_steps):
             current_lr = learning_rate_at(step)
             for group in optimizer.param_groups:
                 group["lr"] = current_lr
@@ -216,7 +244,7 @@ def main() -> None:
                         },
                     }
                     atomic_torch_save(
-                        checkpoint, output_dir / "cluster_ai_best.pt", overwrite=args.overwrite_checkpoints
+                        checkpoint, output_dir / "cluster_ai_best.pt", overwrite=(args.overwrite_checkpoints or is_resuming)
                     )
 
             xb, yb = get_batch(train_data)
@@ -227,6 +255,23 @@ def main() -> None:
                 model.parameters(), float(config["grad_clip"])
             )
             optimizer.step()
+
+            if (step + 1) % eval_interval == 0 or step == max_steps - 1:
+                resume_payload = {
+                    "resume_schema_version": 1,
+                    "resume_metadata": {
+                        "model_config_sha256": stable_json_sha256(model_config),
+                        "tokenizer_sha256": stable_json_sha256(tokenizer.to_dict()),
+                        "training_config_sha256": stable_json_sha256(config),
+                        "corpus_sha256": corpus_sha256,
+                    },
+                    "model_state_dict": model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
+                    "next_step": step + 1,
+                    "best_validation_loss": best_val,
+                    "rng_state": capture_rng_state(),
+                }
+                atomic_torch_save(resume_payload, resume_path, overwrite=True)
 
     # Keep final optimizer-updated weights separate from the best validation checkpoint.
     final_checkpoint = {
@@ -246,7 +291,7 @@ def main() -> None:
         },
     }
     atomic_torch_save(
-        final_checkpoint, output_dir / "cluster_ai.pt", overwrite=args.overwrite_checkpoints
+        final_checkpoint, output_dir / "cluster_ai.pt", overwrite=(args.overwrite_checkpoints or is_resuming)
     )
 
     print(f"Training finished. Best validation loss: {best_val:.4f}")
