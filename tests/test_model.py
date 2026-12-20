@@ -18,6 +18,28 @@ class TokenizerTests(unittest.TestCase):
         text = "Cluster AI — नमस्ते — مرحباً — こんにちは"
         self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(text)), text)
 
+
+    def test_unicode_round_trip_varied_scripts(self):
+        samples = [
+            "नमस्ते", "தமிழ்", "বাংলা", "ગુજરાતી", "ਪੰਜਾਬੀ",
+            "العربية", "עברית", "日本語", "한국어", "ภาษาไทย",
+            "हिंग्लिश mixed English 123 😀",
+        ]
+        for sample in samples:
+            with self.subTest(sample=sample):
+                self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(sample)), sample)
+
+    def test_empty_and_long_text_round_trip(self):
+        for sample in ("", "x" * 10000, "🌍" * 1000):
+            with self.subTest(length=len(sample)):
+                self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(sample)), sample)
+
+    def test_rejects_non_integer_token_ids(self):
+        with self.assertRaises(ValueError):
+            self.tokenizer.decode([1, True])
+        with self.assertRaises(ValueError):
+            self.tokenizer.decode([1.5])
+
     def test_fixed_vocabulary(self):
         self.assertEqual(self.tokenizer.vocab_size, 256)
 
