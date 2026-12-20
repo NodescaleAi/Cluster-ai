@@ -106,6 +106,74 @@ class CheckpointLifecycleTests(unittest.TestCase):
                 training_config=training_config, corpus_sha256="x",
             )
 
+    def test_resume_compatibility_matrix_rejects_each_changed_identity(self):
+        model_config = {"vocab_size": 256, "block_size": 8}
+        tokenizer = {"type": "utf8_byte", "vocab_size": 256}
+        training = {"seed": 42, "max_steps": 10}
+        corpus_hash = "a" * 64
+        payload = {
+            "resume_schema_version": 1,
+            "resume_metadata": {
+                "model_config_sha256": stable_json_sha256(model_config),
+                "tokenizer_sha256": stable_json_sha256(tokenizer),
+                "training_config_sha256": stable_json_sha256(training),
+                "corpus_sha256": corpus_hash,
+            },
+            "model_state_dict": {},
+            "optimizer_state_dict": {},
+            "next_step": 4,
+            "rng_state": capture_rng_state(),
+        }
+        incompatible = (
+            ("model_config", {"vocab_size": 256, "block_size": 16}, tokenizer, training, corpus_hash, "model_config_sha256"),
+            ("tokenizer", model_config, {"type": "utf8_byte", "vocab_size": 128}, training, corpus_hash, "tokenizer_sha256"),
+            ("training_config", model_config, tokenizer, {"seed": 42, "max_steps": 11}, corpus_hash, "training_config_sha256"),
+            ("corpus", model_config, tokenizer, training, "b" * 64, "corpus_sha256"),
+        )
+        for label, changed_model, changed_tokenizer, changed_training, changed_corpus, message in incompatible:
+            with self.subTest(identity=label):
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_resume_payload(
+                        payload,
+                        model_config=changed_model,
+                        tokenizer_config=changed_tokenizer,
+                        training_config=changed_training,
+                        corpus_sha256=changed_corpus,
+                    )
+
+    def test_failed_atomic_checkpoint_write_preserves_previous_checkpoint(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "model.pt"
+            original = self.payload()
+            atomic_torch_save(original, path)
+            original_bytes = path.read_bytes()
+            replacement = self.payload()
+            replacement["parameter_count"] = 99
+            with patch("cluster_ai.checkpointing.torch.save", side_effect=OSError("simulated disk failure")):
+                with self.assertRaisesRegex(OSError, "simulated disk failure"):
+                    atomic_torch_save(replacement, path, overwrite=True)
+            self.assertEqual(path.read_bytes(), original_bytes)
+            self.assertEqual(load_checkpoint(path)["parameter_count"], 2)
+            self.assertEqual(list(Path(directory).glob("*.tmp")), [])
+
+    def test_failed_atomic_manifest_replace_keeps_previous_manifest(self):
+        import json
+        from unittest.mock import patch
+        from cluster_ai.checkpointing import atomic_json_save
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.json"
+            atomic_json_save({"status": "running", "step": 3}, path)
+            original = path.read_text(encoding="utf-8")
+            with patch("cluster_ai.checkpointing.os.replace", side_effect=OSError("simulated replace failure")):
+                with self.assertRaisesRegex(OSError, "simulated replace failure"):
+                    atomic_json_save({"status": "completed", "step": 10}, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["step"], 3)
+            self.assertEqual(list(Path(directory).glob("*.tmp")), [])
+
     def test_rng_state_round_trip(self):
         import random
         random.seed(123)
