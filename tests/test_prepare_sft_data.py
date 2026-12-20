@@ -67,6 +67,22 @@ class SFTSplitTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 split_records(source)
 
+    def test_rejects_evaluation_only_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            item = record(1)
+            item["metadata"]["split"] = "evaluation"
+            source = self.write_source(directory, [item, record(2)])
+            with self.assertRaisesRegex(ValueError, "evaluation-only"):
+                split_records(source)
+
+    def test_rejects_evaluation_only_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            item = record(1)
+            item["metadata"]["evaluation_only"] = True
+            source = self.write_source(directory, [item, record(2)])
+            with self.assertRaisesRegex(ValueError, "evaluation-only"):
+                split_records(source)
+
     def test_requires_at_least_two_records(self):
         with tempfile.TemporaryDirectory() as directory:
             source = self.write_source(directory, [record(1)])
