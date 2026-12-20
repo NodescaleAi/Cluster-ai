@@ -10,7 +10,7 @@ import torch
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
-from train_sft import encode_record, ensure_disjoint_splits, make_windows, run_training
+from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits, evaluate, make_windows, run_training
 
 
 def approved_record(index):
@@ -58,6 +58,57 @@ class SFTTrainingTests(unittest.TestCase):
             self.assertEqual(len(x), 16)
             self.assertEqual(len(labels), 16)
             self.assertTrue(any(value != -100 for value in labels))
+
+    def test_batch_builder_rejects_empty_invalid_and_malformed_windows(self):
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            batch_from_windows([], [0], "cpu")
+        windows = [([1, 2], [2, -100], 0)]
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            batch_from_windows(windows, [], "cpu")
+        with self.assertRaisesRegex(ValueError, "outside"):
+            batch_from_windows(windows, [1], "cpu")
+        with self.assertRaisesRegex(ValueError, "same non-zero length"):
+            batch_from_windows([([1, 2], [2], 0)], [0], "cpu")
+        with self.assertRaisesRegex(ValueError, "no assistant target"):
+            batch_from_windows([([1, 2], [-100, -100], 0)], [0], "cpu")
+
+    def test_batch_builder_returns_long_tensors_with_valid_shapes(self):
+        x, y = batch_from_windows([
+            ([1, 2, 3], [-100, 2, 3], 0),
+            ([4, 5, 6], [5, -100, 6], 1),
+        ], [0, 1], "cpu")
+        self.assertEqual(tuple(x.shape), (2, 3))
+        self.assertEqual(tuple(y.shape), (2, 3))
+        self.assertEqual(x.dtype, torch.long)
+        self.assertEqual(y.dtype, torch.long)
+
+    def test_validation_preserves_model_mode_and_parameters(self):
+        model_config = {
+            "vocab_size": 256, "block_size": 16, "n_embd": 8,
+            "n_head": 2, "n_layer": 1, "dropout": 0.2,
+        }
+        model = ClusterLanguageModel(**model_config)
+        windows = make_windows([approved_record(8)], ByteTokenizer(), 16)
+        before = [parameter.detach().clone() for parameter in model.parameters()]
+        model.train()
+        loss, target_count = evaluate(model, windows, 2, torch.device("cpu"))
+        self.assertTrue(torch.isfinite(torch.tensor(loss)))
+        self.assertGreater(target_count, 0)
+        self.assertTrue(model.training)
+        for current, original in zip(model.parameters(), before):
+            self.assertTrue(torch.equal(current, original))
+        model.eval()
+        evaluate(model, windows, 2, torch.device("cpu"))
+        self.assertFalse(model.training)
+
+    def test_validation_restores_mode_after_error(self):
+        model = ClusterLanguageModel(
+            vocab_size=256, block_size=16, n_embd=8, n_head=2, n_layer=1,
+        )
+        model.train()
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            evaluate(model, [], 0, torch.device("cpu"))
+        self.assertTrue(model.training)
 
     def test_runs_tiny_cpu_sft_and_saves_updated_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
