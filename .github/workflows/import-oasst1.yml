@@ -1,0 +1,66 @@
+name: Import OpenAssistant OASST1 conversations
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_conversations:
+        description: "Maximum clean conversation paths to import (0 = all eligible)"
+        required: true
+        default: "5000"
+        type: string
+      min_review_count:
+        description: "Minimum upstream review count per message"
+        required: true
+        default: "2"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-ai-oasst1-import
+  cancel-in-progress: false
+
+jobs:
+  import-oasst1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Cluster AI
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run importer regression tests
+        run: python -m unittest tests.test_import_oasst1 -v
+
+      - name: Download and filter OASST1
+        run: |
+          python import_oasst1.py \
+            --max-conversations "${{ inputs.max_conversations }}" \
+            --min-review-count "${{ inputs.min_review_count }}"
+
+      - name: Verify pending dataset structure
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("data/private/oasst1_pending.jsonl")
+          rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert rows, "Importer produced no conversations"
+          assert all(row["metadata"]["review_status"] == "pending_human_review" for row in rows)
+          print(f"Imported {len(rows)} pending-review conversations")
+          PY
+
+      - name: Upload pending-review dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-ai-oasst1-pending-review-${{ github.run_id }}
+          path: |
+            data/private/oasst1_pending.jsonl
+            data/private/oasst1_pending.import_report.json
+          if-no-files-found: error
+          retention-days: 7
