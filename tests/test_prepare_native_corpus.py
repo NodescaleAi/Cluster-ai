@@ -12,6 +12,7 @@ def record(index, status="approved"):
             "dataset_id": "cluster-native-v1",
             "example_id": f"native-{index}",
             "source": "Original seed conversation authored specifically for the Cluster AI project",
+            "author": "Cluster AI synthetic test author",
             "license": "Project-owned original content; internal model training permitted",
             "permission_basis": "created_by_contributor",
             "review_status": status,
@@ -60,6 +61,8 @@ class NativeCorpusPreparationTests(unittest.TestCase):
             self.assertEqual(manifest["dataset_id"], "cluster-native-v1")
             self.assertTrue(manifest["training_ready"])
             self.assertEqual(manifest["conversation_records"], 2)
+            self.assertEqual(manifest["transformation_version"], "native-chat-serialization-v1")
+            self.assertEqual(len(manifest["transformation_spec_sha256"]), 64)
 
     def test_rejects_non_native_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
