@@ -65,9 +65,12 @@ def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool
         torch.save(payload, temporary_path)
         with temporary_path.open("rb") as saved:
             os.fsync(saved.fileno())
-        if path.exists() and not overwrite:
-            raise FileExistsError(f"Checkpoint already exists: {path}.")
-        os.replace(temporary_path, path)
+        if overwrite:
+            os.replace(temporary_path, path)
+        else:
+            # Hard-link creation is atomic and fails if the destination already exists.
+            os.link(temporary_path, path)
+            temporary_path.unlink()
     finally:
         temporary_path.unlink(missing_ok=True)
     return path
