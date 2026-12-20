@@ -7,6 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from cluster_ai.checkpointing import stable_json_sha256
+
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -28,6 +30,13 @@ def audit_training_run(manifest_path: Path) -> dict:
     missing = sorted(required - manifest.keys())
     if missing:
         raise ValueError("Manifest is missing fields: " + ", ".join(missing))
+    for value_key, hash_key in (
+        ("training_config", "training_config_sha256"),
+        ("model_config", "model_config_sha256"),
+        ("tokenizer", "tokenizer_sha256"),
+    ):
+        if value_key in manifest and stable_json_sha256(manifest[value_key]) != manifest[hash_key]:
+            raise ValueError(f"Manifest {hash_key} does not match {value_key}.")
     if manifest["status"] not in {"running", "completed"}:
         raise ValueError("Manifest status must be running or completed.")
     if not 0 <= int(manifest["completed_steps"]) <= int(manifest["max_steps"]):
