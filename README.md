@@ -450,3 +450,23 @@ python -m unittest tests.test_training_recovery -v
 ```
 
 This is an engineering integration test only. It does not use, approve, or train on the native dataset, and it is not evidence that the model has learned useful responses. The native dataset remains blocked until every record has completed the required human review and rights checks.
+
+
+## Dataset schema migration
+
+Native conversation records use an explicit root `schema_version`. Legacy records
+without a version can be annotated losslessly into schema v1 in a **new** file:
+
+```bash
+python migrate_native_dataset.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output data/native/cluster_native_v1_schema_v1.jsonl
+```
+
+The migration does not edit conversation text, review status, rights declarations,
+or approval fields. It refuses in-place overwrites and unknown future schema versions.
+Schema annotation is not dataset approval and does not authorize training.
+
+Re-importing the same contribution CSV against an output that already contains
+those contributions is idempotent for exact ID/content matches. Reusing an ID
+with changed content, or submitting duplicate content under another ID, is rejected.
