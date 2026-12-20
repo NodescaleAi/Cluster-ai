@@ -180,7 +180,7 @@ def main() -> None:
     resume_training_config = dict(config)
     resume_training_config["max_steps"] = max_steps
     if is_resuming:
-        resume_payload = torch.load(args.resume, map_location=device, weights_only=True)
+        resume_payload = torch.load(args.resume, map_location="cpu", weights_only=True)
         validate_resume_payload(
             resume_payload,
             model_config=model_config,
