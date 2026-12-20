@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+APP_DIR="${CLUSTERAI_HOME:-$PREFIX/share/clusterai}"
+PYTHON="${PYTHON:-python}"
+if [ ! -d "$APP_DIR" ]; then
+  echo "Cluster AI files not found at $APP_DIR." >&2
+  exit 1
+fi
+if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
+  echo "PyTorch is missing. This Termux build needs a supported Android/aarch64 PyTorch package or wheel." >&2
+  echo "The CLI wrapper exists, but inference cannot run without PyTorch." >&2
+  exit 2
+fi
+exec "$PYTHON" "$APP_DIR/chat.py" "$@"
