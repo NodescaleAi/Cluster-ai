@@ -95,6 +95,7 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
         metadata = by_id[example_id]["metadata"]
         metadata["review_status"] = "approved" if decision == "approve" else "rejected"
         metadata["review_notes"] = notes
+        metadata["topic_tag_status"] = "human_reviewed" if decision == "approve" else "not_approved"
         metadata["review_checklist"] = {
             "topic_tags": decision == "approve",
             "correctness": decision == "approve",
