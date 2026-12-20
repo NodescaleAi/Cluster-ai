@@ -31,7 +31,7 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Smoke-test Transformer forward, backward, and generation
-        run: python scripts/smoke_test_model.py
+        run: python -m scripts.smoke_test_model
       - name: Audit native dataset without approving or training
         run: |
           python audit_native_dataset.py \
@@ -49,6 +49,8 @@ jobs:
           python audit_native_coverage.py \
             --input data/native/cluster_native_v1.jsonl \
             --output artifacts/native_coverage_report.json
+      - name: Verify exported review pack integrity
+        run: python -m scripts.verify_native_review_pack --input data/native/cluster_native_v1.jsonl --sheet artifacts/native_review_sheet.csv
       - name: Upload review pack and readiness reports
         uses: actions/upload-artifact@v4
         with:
