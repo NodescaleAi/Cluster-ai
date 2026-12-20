@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from validate_conversation_dataset import validate_record
+from cluster_ai.language_tags import is_well_formed_language_tag
 
 NATIVE_DATASET_ID = "cluster-native-v1"
 NATIVE_SOURCE_PREFIXES = (
@@ -91,6 +92,8 @@ def audit_file(path: Path) -> dict:
             errors.append(f"line {line_number}: metadata.language must be non-empty")
         else:
             languages[language] += 1
+            if not is_well_formed_language_tag(language):
+                errors.append(f"line {line_number}: metadata.language is not a well-formed BCP 47 syntax tag")
 
         status = str(metadata.get("review_status", "missing"))
         statuses[status] += 1
