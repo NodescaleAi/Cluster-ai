@@ -54,12 +54,16 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def convert_rows(sheet: Path, *, existing: Path | None = None) -> list[dict[str, Any]]:
     current = read_jsonl(existing) if existing else []
-    ids = {r.get("metadata", {}).get("example_id") for r in current}
-    hashes = set()
+    ids = {}
+    hashes = {}
     for record in current:
+        example_id = record.get("metadata", {}).get("example_id")
         _, digest = validate_record(record, require_approved=False)
-        if digest:
-            hashes.add(digest)
+        if example_id and digest:
+            if example_id in ids and ids[example_id] != digest:
+                raise ValueError(f"existing dataset contains conflicting example ID {example_id!r}")
+            ids[example_id] = digest
+            hashes[digest] = example_id
 
     converted = []
     with sheet.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -88,8 +92,6 @@ def convert_rows(sheet: Path, *, existing: Path | None = None) -> list[dict[str,
             if permission not in ALLOWED_PERMISSION:
                 raise ValueError(f"row {row_no}: unsupported permission_basis {permission!r}")
             example_id = "contrib-" + row["slot_id"].strip()
-            if example_id in ids:
-                raise ValueError(f"row {row_no}: duplicate example ID {example_id!r}")
             record = {
                 "metadata": {
                     "dataset_id": DATASET_ID,
@@ -114,10 +116,17 @@ def convert_rows(sheet: Path, *, existing: Path | None = None) -> list[dict[str,
             errors, digest = validate_record(record, require_approved=False)
             if errors:
                 raise ValueError(f"row {row_no}: " + "; ".join(errors))
+            if example_id in ids:
+                if ids[example_id] == digest:
+                    # Re-importing the exact same slot/content is a safe no-op.
+                    continue
+                raise ValueError(f"row {row_no}: example ID {example_id!r} already exists with different content")
             if digest in hashes:
-                raise ValueError(f"row {row_no}: duplicate conversation content")
-            ids.add(example_id)
-            hashes.add(digest)
+                raise ValueError(
+                    f"row {row_no}: duplicate conversation content already belongs to {hashes[digest]!r}"
+                )
+            ids[example_id] = digest
+            hashes[digest] = example_id
             converted.append(record)
     return current + converted
 
