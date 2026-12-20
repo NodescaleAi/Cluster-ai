@@ -57,6 +57,26 @@ class ChatGenerationTests(unittest.TestCase):
         prompt = self.tokenizer.decode(build_prompt(history, self.tokenizer, 64))
         self.assertIn("latest question", prompt)
 
+    def test_oversized_unicode_prompt_preserves_markers_and_token_limit(self):
+        prompt_ids = build_prompt(
+            [{"role": "user", "content": "🙂" * 100}],
+            self.tokenizer,
+            64,
+        )
+        prompt = self.tokenizer.decode(prompt_ids)
+        self.assertLessEqual(len(prompt_ids), 64)
+        self.assertTrue(prompt.startswith("### User:\n"))
+        self.assertTrue(prompt.endswith("\n### Assistant:"))
+        self.assertIn("🙂", prompt)
+
+    def test_prompt_rejects_block_size_too_small_for_markers(self):
+        with self.assertRaises(ValueError):
+            build_prompt(self.messages, self.tokenizer, 5)
+
+    def test_prompt_rejects_empty_history(self):
+        with self.assertRaises(ValueError):
+            build_prompt([], self.tokenizer, 64)
+
 
 if __name__ == "__main__":
     unittest.main()
