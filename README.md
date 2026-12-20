@@ -298,3 +298,12 @@ python scripts/audit_termux_package.py
 The unit-test workflow checks the Termux shell launcher syntax and covers the doctor and package-release gate. Passing CI does **not** mean a Termux .deb has been built or that PyTorch runs on Android.
 
 Before the target `pkg install clusterai` command can be announced as working, the release still needs an immutable versioned source archive with a verified SHA-256, an aarch64 package build, a demonstrated PyTorch runtime on the target device, a clean-device install/inference test, and signed APT metadata. No unsigned repository or unverified binary should be installed.
+
+
+## Milestone 21 — GitHub-hosted model smoke test
+
+The standard GitHub Actions test workflow now runs `scripts/smoke_test_model.py` after the unit tests. It checks a tiny randomly initialized Transformer on the GitHub runner: forward-pass shape, finite loss, finite backward gradients, and a short generation call. The workflow also runs the native dataset audit and read-only training preflight.
+
+This milestone is performed by GitHub Actions; it does not require Termux commands from the project maintainer. It does **not** approve dataset records, prepare a training corpus, or start training. The current native seed records remain pending human review, so the preflight is expected to report training as blocked.
+
+A passing smoke test proves that the code path executes in the GitHub runner environment. It does not prove Android/Termux compatibility, model quality, multilingual competence, or successful native-data training.
