@@ -1,5 +1,7 @@
 """Compact decoder-only Transformer language model implemented with PyTorch."""
 
+import math
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -128,16 +130,28 @@ class ClusterLanguageModel(nn.Module):
         stop_sequences: list[list[int]] | None = None,
     ) -> torch.Tensor:
         """Generate tokens and stop when any configured token sequence appears."""
-        if temperature <= 0:
-            raise ValueError("temperature must be greater than zero.")
-        if max_new_tokens < 0:
-            raise ValueError("max_new_tokens must be zero or greater.")
-        if top_k is not None and top_k < 1:
-            raise ValueError("top_k must be positive or None.")
-        if repetition_penalty < 1.0:
-            raise ValueError("repetition_penalty must be at least 1.0.")
-        if stop_sequences is not None and any(not seq for seq in stop_sequences):
-            raise ValueError("stop sequences must not be empty.")
+        if not isinstance(idx, torch.Tensor) or idx.ndim != 2 or idx.size(0) < 1 or idx.size(1) < 1:
+            raise ValueError("idx must be a non-empty two-dimensional token tensor.")
+        if idx.dtype != torch.long:
+            raise ValueError("idx must use torch.long token IDs.")
+        if torch.any(idx < 0) or torch.any(idx >= self.token_embedding.num_embeddings):
+            raise ValueError("idx contains token IDs outside the model vocabulary.")
+        if isinstance(max_new_tokens, bool) or type(max_new_tokens) is not int or max_new_tokens < 0:
+            raise ValueError("max_new_tokens must be a non-negative integer.")
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or temperature <= 0:
+            raise ValueError("temperature must be a finite number greater than zero.")
+        if top_k is not None and (type(top_k) is not int or top_k < 1):
+            raise ValueError("top_k must be a positive integer or None.")
+        if isinstance(repetition_penalty, bool) or not isinstance(repetition_penalty, (int, float)) or not math.isfinite(float(repetition_penalty)) or repetition_penalty < 1.0:
+            raise ValueError("repetition_penalty must be finite and at least 1.0.")
+        if stop_sequences is not None:
+            if not isinstance(stop_sequences, list):
+                raise ValueError("stop_sequences must be a list of token-ID lists.")
+            for sequence in stop_sequences:
+                if not isinstance(sequence, list) or not sequence:
+                    raise ValueError("stop sequences must be non-empty token-ID lists.")
+                if any(type(token) is not int or token < 0 or token >= self.token_embedding.num_embeddings for token in sequence):
+                    raise ValueError("stop sequences contain invalid token IDs.")
 
         self.eval()
         for _ in range(max_new_tokens):
@@ -166,6 +180,8 @@ class ClusterLanguageModel(nn.Module):
             if stop_sequences:
                 for sequence in stop_sequences:
                     stop = torch.tensor(sequence, dtype=idx.dtype, device=idx.device)
-                    if idx.size(1) >= stop.numel() and torch.equal(idx[0, -stop.numel():], stop):
+                    if idx.size(1) >= stop.numel() and torch.any(
+                        torch.all(idx[:, -stop.numel():] == stop.unsqueeze(0), dim=1)
+                    ):
                         return idx
         return idx
