@@ -67,6 +67,13 @@ def audit_file(path: Path) -> dict:
         source = metadata.get("source", "")
         if not isinstance(source, str) or not source.startswith(NATIVE_SOURCE_PREFIXES):
             errors.append(f"line {line_number}: source is not marked as original Cluster AI content")
+        author = metadata.get("author")
+        if not isinstance(author, str) or not author.strip():
+            errors.append(f"line {line_number}: metadata.author attribution is required")
+        if isinstance(source, str) and source.startswith(NATIVE_SOURCE_PREFIXES[1]):
+            source_notes = metadata.get("source_notes")
+            if not isinstance(source_notes, str) or not source_notes.strip():
+                errors.append(f"line {line_number}: contributor source_notes attribution is required")
         permission_basis = metadata.get("permission_basis")
         if permission_basis not in ALLOWED_PERMISSION_BASES:
             errors.append(f"line {line_number}: unsupported permission_basis")
