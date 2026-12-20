@@ -9,7 +9,7 @@ from pathlib import Path
 from validate_conversation_dataset import validate_record
 
 NATIVE_DATASET_ID = "cluster-native-v1"
-NATIVE_SOURCE_PREFIX = "Original seed conversation authored specifically for the Cluster AI project"
+NATIVE_SOURCE_PREFIXES = (\n    "Original seed conversation authored specifically for the Cluster AI project",\n    "Original contributor-authored content submitted specifically for Cluster AI",\n)\nALLOWED_PERMISSION_BASES = {\n    "created_by_contributor", "public_domain", "license_permits_training",\n    "written_permission", "explicit_informed_consent",\n}
 
 
 def audit_file(path: Path) -> dict:
