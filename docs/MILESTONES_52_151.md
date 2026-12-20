@@ -13,8 +13,8 @@
 | 55 | Batch construction invariants | **Implemented:** SFT batch builder rejects empty, malformed, out-of-range, inconsistent, and target-free windows; verifies tensor shapes and dtypes; latest CI run 50657705066 passed. |
 | 56 | Validation isolation | **Implemented:** evaluation restores the model's prior train/eval mode even on failure; tests verify parameters remain unchanged; latest CI run 50657705066 passed. |
 | 57 | Early stopping policy | **Implemented:** deterministic patience/min-delta helper, invalid metric/config tests, optional SFT integration and explicit stop reason; latest CI run 50658263767 passed. |
-| 58 | Training state machine | Legal run transitions enforced; impossible transitions rejected. |
-| 59 | Atomic metrics writing | Interrupted writes cannot leave a silently truncated metrics file. |
+| 58 | Training state machine | **Implemented:** SFT training/validation/completion phases are enforced and reported; illegal, unknown, and terminal transitions are tested; CI run 50659235835 passed. |
+| 59 | Atomic metrics writing | **Implemented:** SFT metrics stream to a temporary file, are flushed to disk, and replace the published CSV only after success; injected validation failure preserves the previous CSV; CI run 50659235835 passed. |
 | 60 | Resume compatibility matrix | Resume tests cover compatible and incompatible config/data changes. |
 | 61 | Resume crash-window tests | Fault injection verifies recovery around checkpoint/manifest writes. |
 
