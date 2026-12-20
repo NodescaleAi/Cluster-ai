@@ -1,0 +1,61 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from audit_native_dataset import audit_file
+
+
+def item(index, language="en", status="pending_human_review"):
+    return {
+        "metadata": {
+            "dataset_id": "cluster-native-v1",
+            "example_id": f"native-{index}",
+            "source": "Original seed conversation authored specifically for the Cluster AI project",
+            "license": "All rights reserved; redistribution license pending project-owner decision",
+            "permission_basis": "created_by_contributor",
+            "review_status": status,
+            "language": language,
+        },
+        "messages": [
+            {"role": "user", "content": f"Question {index}?"},
+            {"role": "assistant", "content": f"Answer {index}."},
+        ],
+    }
+
+
+class NativeAuditTests(unittest.TestCase):
+    def write(self, rows):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "data.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        return path
+
+    def test_pending_native_data_passes_audit_but_is_not_training_ready(self):
+        report = audit_file(self.write([item(1, "en"), item(2, "hi")]))
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_ready"])
+        self.assertEqual(report["total_records"], 2)
+        self.assertEqual(report["language_counts"], {"en": 1, "hi": 1})
+
+    def test_approved_native_data_is_training_ready_at_audit_level(self):
+        report = audit_file(self.write([item(1, status="approved")]))
+        self.assertTrue(report["training_ready"])
+
+    def test_rejects_third_party_dataset_id_or_source(self):
+        row = item(1)
+        row["metadata"]["dataset_id"] = "oasst1"
+        report = audit_file(self.write([row]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("dataset_id" in error for error in report["errors"]))
+
+    def test_detects_duplicate_conversations(self):
+        row = item(1)
+        report = audit_file(self.write([row, row]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("duplicate" in error for error in report["errors"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
