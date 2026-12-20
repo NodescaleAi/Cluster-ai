@@ -9,7 +9,7 @@ TERMUX_PKG_BUILD_IN_SRC=true
 
 termux_step_make_install() {
     install -d "$TERMUX_PREFIX/share/clusterai" "$TERMUX_PREFIX/bin"
-    cp -R cluster_ai chat.py generate.py inspect_checkpoint.py "$TERMUX_PREFIX/share/clusterai/"
+    cp -R cluster_ai chat.py generate.py inspect_checkpoint.py termux_doctor.py "$TERMUX_PREFIX/share/clusterai/"
     install -Dm644 requirements.txt "$TERMUX_PREFIX/share/clusterai/requirements.txt"
     install -Dm755 packaging/termux/bin/clusterai "$TERMUX_PREFIX/bin/clusterai"
 }
