@@ -321,3 +321,24 @@ Download the artifact from a successful run's **Actions → workflow run → Art
 The workflow now verifies that the exported CSV contains every source example exactly once, preserves each record's language, conversation, and proposed topic tags, and leaves every reviewer decision/checklist/notes field blank. Dedicated tests cover a valid export and reject edited content, missing records, and pre-filled approval fields. This protects the review handoff from accidental omissions or accidental approvals; it does not replace a human review.
 
 The Transformer smoke test is invoked as a Python module so the repository root is available for imports in GitHub Actions. A successful smoke test still means execution only, not dataset training or demonstrated response quality.
+
+
+
+## Milestone 24 — benchmark review provenance gate
+
+Approved multilingual benchmark records now require a non-identifying reviewer alias, a valid YYYY-MM-DD review date, review notes, and explicit confirmation of all five checklist fields: language quality, factual accuracy, rubric fit, privacy, and rights. This is a metadata gate only; it cannot prove that a review genuinely occurred or that a declaration is correct. It does not approve any existing benchmark data.
+
+
+## Milestone 25 — reproducible evaluation provenance
+
+The held-out text evaluator now records SHA-256 hashes for the exact checkpoint and evaluation-file bytes, a stable hash of the model configuration, a stable hash of the tokenizer configuration, the model configuration itself, runtime versions, and the evaluation method and batch size. The report is versioned so later tooling can distinguish its schema. Hashes make inputs identifiable and comparisons more reproducible; they do not prove that a held-out file is high quality, independent from training data, or properly licensed.
+
+The evaluator rejects non-positive batch sizes. Unit tests cover exact-byte file hashing, canonical JSON hashing, and invalid batch-size handling. The benchmark and leakage test fixtures were also updated to satisfy the stricter provenance schema; fixture metadata is test scaffolding, not approval of real benchmark records.
+
+Example:
+
+```bash
+python evaluate.py --checkpoint path/to/checkpoint.pt --text-file path/to/heldout.txt --batch-size 16 --output artifacts/evaluation.json
+```
+
+This milestone adds evaluation reporting only. It does not train the model, claim benchmark performance, or change the pending review state of the 30 native seed records. The separate Termux CLI project remains out of scope.
