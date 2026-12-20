@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from validate_conversation_dataset import validate_record
@@ -45,6 +46,7 @@ def audit_leakage(training_path: Path, benchmark_path: Path) -> dict:
         raise ValueError("held-out benchmark is not approved/valid: " + "; ".join(errors[:10]))
 
     overlaps = []
+    near_duplicates = []
     seen_ids = set()
     for line_no, raw in enumerate(benchmark_path.read_text(encoding="utf-8").splitlines(), 1):
         if not raw.strip():
@@ -57,16 +59,29 @@ def audit_leakage(training_path: Path, benchmark_path: Path) -> dict:
             value = normalize(record[field])
             if value and value in training_text:
                 overlaps.append({"id": record["id"], "field": field})
+                continue
+            if len(value) >= 40:
+                best = max(
+                    (SequenceMatcher(None, value, candidate).ratio()
+                     for candidate in training_text if len(candidate) >= 40),
+                    default=0.0,
+                )
+                if best >= 0.92:
+                    near_duplicates.append({"id": record["id"], "field": field,
+                                            "similarity": round(best, 4),
+                                            "review_required": True})
 
     return {
-        "status": "passed" if not overlaps else "failed",
+        "status": "passed" if not overlaps and not near_duplicates else "failed",
         "training_unique_message_texts": len(training_text),
         "benchmark_records": summary["records"],
         "benchmark_languages": summary["languages"],
         "exact_text_overlaps": overlaps,
+        "near_duplicate_candidates": near_duplicates,
+        "near_duplicate_threshold": 0.92,
         "limitations": [
-            "This detects exact normalized prompt/reference-answer reuse only.",
-            "It does not detect paraphrases, semantic leakage, shared facts, or contamination in model pretraining.",
+            "Near-duplicate matching is a lexical heuristic and requires human inspection.",
+            "It does not detect semantic leakage, shared facts, or contamination in model pretraining.",
             "A human must keep evaluation material private from training authors and inspect split provenance.",
         ],
     }
