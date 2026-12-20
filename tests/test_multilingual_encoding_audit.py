@@ -11,7 +11,7 @@ class MultilingualEncodingAuditTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         path = Path(temp.name) / "eval.jsonl"
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\\n" for r in records), encoding="utf-8")
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
         return audit(path)
 
     def test_round_trips_english_hindi_and_hinglish(self):
