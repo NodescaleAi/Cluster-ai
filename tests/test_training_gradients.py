@@ -13,6 +13,14 @@ class GradientClippingTests(unittest.TestCase):
         self.assertAlmostEqual(original_norm, 5.0, places=5)
         self.assertLessEqual(float(parameter.grad.norm()), 1.00001)
 
+    def test_leaves_gradients_unchanged_below_limit(self):
+        parameter = torch.nn.Parameter(torch.tensor([0.3, 0.4]))
+        original = torch.tensor([0.3, 0.4])
+        parameter.grad = original.clone()
+        original_norm = clip_gradients([parameter], 1.0)
+        self.assertAlmostEqual(original_norm, 0.5, places=5)
+        self.assertTrue(torch.equal(parameter.grad, original))
+
     def test_rejects_invalid_limits(self):
         parameter = torch.nn.Parameter(torch.tensor([1.0]))
         parameter.grad = torch.ones_like(parameter)
