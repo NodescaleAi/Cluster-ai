@@ -63,3 +63,18 @@ No Hindi source is currently approved for this project. A dataset's size, public
 ## v0.11 evaluation gate
 
 The repository now includes `validate_multilingual_benchmark.py` and `benchmarks/README.md`. Benchmark JSONL must remain held out from training. Items marked approved require review notes, and the strict validation mode rejects pending or rejected items. The validator verifies schema and metadata only; it cannot certify truth, reviewer competence, or legal rights.
+
+
+## Assistant conversation source: OpenAssistant OASST1
+
+- Dataset card: https://huggingface.co/datasets/OpenAssistant/oasst1
+- Upstream repository: https://github.com/LAION-AI/Open-Assistant
+- Source export: `2023-04-12_oasst_ready.messages.jsonl.gz` (ready-for-export messages; upstream excludes deleted and negative-review messages).
+- License: Apache-2.0. Preserve the upstream license and attribution; the dataset license does not grant rights to unrelated material users might add later.
+- Content: human-generated and human-annotated assistant-style conversations, 161,443 messages in the complete corpus and 35 languages; actual per-language counts are uneven and Hindi should not be assumed covered adequately.
+- Intended role: supervised assistant conversation fine-tuning, not base-model pretraining.
+- Import: `python import_oasst1.py --max-conversations 5000` (or omit the cap to import all eligible branches).
+- Safety filter: positive upstream review result, not deleted, non-synthetic, at least two reviews, and zero scores for spam, language mismatch, PII, inappropriate content, hate speech, sexual content, and violence.
+- Review status: all imported examples remain `pending_human_review`; upstream labels do not substitute for local human review. The strict SFT validator rejects pending records.
+- Handling: raw archive and normalized JSONL remain under ignored `data/raw/` and `data/private/`; never commit the dataset itself.
+- Status: importer and tests are code-only until the importer is run; no dataset has yet been downloaded or used for training.
