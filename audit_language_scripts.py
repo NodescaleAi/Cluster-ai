@@ -47,12 +47,19 @@ def audit_file(path: Path) -> dict:
         messages = record.get("messages")
         if not isinstance(messages, list):
             raise ValueError(f"line {line_no}: messages must be a list")
+        record_scripts = Counter()
         for message in messages:
             if not isinstance(message, dict) or not isinstance(message.get("content"), str):
                 continue
             for char in message["content"]:
                 if char.isalpha():
-                    counts[language][script_of(char)] += 1
+                    label = script_of(char)
+                    counts[language][label] += 1
+                    record_scripts[label] += 1
+        example_id = record["metadata"].get("example_id", f"line-{line_no}")
+        if language == "hi" and record_scripts["Latin"] > 0 and record_scripts["Devanagari"] == 0:
+            warnings_for_record = f"hi example {example_id}: Latin-only text; review whether this is romanized Hindi."
+            record_warnings.append(warnings_for_record)
         total += 1
     if not total:
         raise ValueError("dataset contains no records")
