@@ -61,6 +61,36 @@ class ByteTokenizerTests(unittest.TestCase):
     def test_invalid_utf8_is_replaced_safely(self):
         self.assertEqual(self.tokenizer.decode([255]), "\ufffd")
 
+    def test_seeded_random_unicode_round_trips(self):
+        # Deterministic property-style coverage without an extra dependency.
+        import random
+
+        rng = random.Random(20261220)
+        for case in range(500):
+            chars = []
+            for _ in range(rng.randrange(0, 40)):
+                codepoint = rng.randrange(0x110000)
+                while 0xD800 <= codepoint <= 0xDFFF:
+                    codepoint = rng.randrange(0x110000)
+                chars.append(chr(codepoint))
+            sample = "".join(chars)
+            with self.subTest(case=case):
+                encoded = self.tokenizer.encode(sample)
+                self.assertTrue(all(0 <= token <= 255 for token in encoded))
+                self.assertEqual(self.tokenizer.decode(encoded), sample)
+
+    def test_all_single_byte_values_decode_without_error(self):
+        decoded = self.tokenizer.decode(list(range(256)))
+        self.assertIsInstance(decoded, str)
+        self.assertTrue(decoded)
+
+    def test_decode_accepts_tuple_and_preserves_valid_utf8(self):
+        sample = "हिंदी • English • العربية"
+        self.assertEqual(
+            self.tokenizer.decode(tuple(self.tokenizer.encode(sample))),
+            sample,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
