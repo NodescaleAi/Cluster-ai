@@ -166,6 +166,10 @@ def main() -> None:
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     log_path = output_dir / "metrics.csv"
+    is_resuming = args.resume is not None
+    start_step = 0
+    best_val = math.inf
+    resume_path = output_dir / "cluster_ai_resume.pt"
     checkpoint_paths = [output_dir / "cluster_ai_best.pt", output_dir / "cluster_ai.pt"]
     existing_checkpoints = [str(path) for path in checkpoint_paths if path.exists()]
     if existing_checkpoints and not args.overwrite_checkpoints and not is_resuming:
@@ -173,16 +177,15 @@ def main() -> None:
             "Refusing to overwrite existing checkpoint(s): " + ", ".join(existing_checkpoints)
             + ". Re-run with --overwrite-checkpoints only after backing up anything you need."
         )
-    start_step = 0
-    is_resuming = args.resume is not None
-    resume_path = output_dir / "cluster_ai_resume.pt"
+    resume_training_config = dict(config)
+    resume_training_config["max_steps"] = max_steps
     if is_resuming:
         resume_payload = torch.load(args.resume, map_location=device, weights_only=True)
         validate_resume_payload(
             resume_payload,
             model_config=model_config,
             tokenizer_config=tokenizer.to_dict(),
-            training_config=config,
+            training_config=resume_training_config,
             corpus_sha256=corpus_sha256,
         )
         model.load_state_dict(resume_payload["model_state_dict"], strict=True)
@@ -200,12 +203,14 @@ def main() -> None:
     print(f"Parameters: {parameter_count:,}")
     print(f"Training bytes: {len(train_data):,} | Validation bytes: {len(val_data):,}")
 
-    with log_path.open("w", newline="", encoding="utf-8") as log_file:
+    log_mode = "a" if is_resuming and log_path.exists() else "w"
+    with log_path.open(log_mode, newline="", encoding="utf-8") as log_file:
         writer = csv.DictWriter(
             log_file,
             fieldnames=["step", "train_loss", "validation_loss", "learning_rate"],
         )
-        writer.writeheader()
+        if log_mode == "w":
+            writer.writeheader()
 
         for step in range(start_step, max_steps):
             current_lr = learning_rate_at(step)
@@ -262,7 +267,7 @@ def main() -> None:
                     "resume_metadata": {
                         "model_config_sha256": stable_json_sha256(model_config),
                         "tokenizer_sha256": stable_json_sha256(tokenizer.to_dict()),
-                        "training_config_sha256": stable_json_sha256(config),
+                        "training_config_sha256": stable_json_sha256(resume_training_config),
                         "corpus_sha256": corpus_sha256,
                     },
                     "model_state_dict": model.state_dict(),
