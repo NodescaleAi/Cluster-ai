@@ -402,3 +402,16 @@ python audit_training_run.py \
 ```
 
 The auditor checks the corpus hash, configuration hashes, metrics schema and step ordering, and every checkpoint hash recorded in the manifest. A completed run must have both best and final checkpoints. These checks establish file consistency, not dataset ownership, truthfulness of human review, training quality, or assistant capability. No native records are automatically approved by this tooling.
+
+
+### Milestone 30 — synthetic training recovery integration test
+
+The CI suite now runs a tiny end-to-end training test against temporary synthetic text created inside the test. It verifies that a fresh run writes checkpoints and a run manifest, that the resume command can reopen the completed run without resetting its metrics, and that the manifest auditor verifies the resulting files and hashes.
+
+Run this check locally with:
+
+```bash
+python -m unittest tests.test_training_recovery -v
+```
+
+This is an engineering integration test only. It does not use, approve, or train on the native dataset, and it is not evidence that the model has learned useful responses. The native dataset remains blocked until every record has completed the required human review and rights checks.
