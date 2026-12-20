@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from audit_training_run import audit_training_run
+from cluster_ai.checkpointing import stable_json_sha256
 
 
 class TrainingRunAuditTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class TrainingRunAuditTests(unittest.TestCase):
             manifest = {
                 "schema_version": 1, "status": "completed", "completed_steps": 10, "max_steps": 10,
                 "corpus_path": str(corpus), "corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
-                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": "x",
+                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": stable_json_sha256({}),
                 "model_config_sha256": "x", "tokenizer_sha256": "x", "files": files,
             }
             manifest_path = root / "training_run.json"
@@ -45,7 +46,7 @@ class TrainingRunAuditTests(unittest.TestCase):
             manifest = {
                 "schema_version": 1, "status": "running", "completed_steps": 0, "max_steps": 10,
                 "corpus_path": str(corpus), "corpus_sha256": "0" * 64,
-                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": "x",
+                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": stable_json_sha256({}),
                 "model_config_sha256": "x", "tokenizer_sha256": "x", "files": {},
             }
             (root / "metrics.csv").write_text("step,train_loss,validation_loss,learning_rate\n", encoding="utf-8")
