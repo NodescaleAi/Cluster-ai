@@ -67,7 +67,7 @@ class ImportNativeContributionsTests(unittest.TestCase):
         self.write_sheet([row()])
         first = convert_rows(self.sheet, existing=self.existing)
         combined = self.root / "combined.jsonl"
-        combined.write_text("".join(json.dumps(item, ensure_ascii=False) + "\\n" for item in first), encoding="utf-8")
+        combined.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in first), encoding="utf-8")
         second = convert_rows(self.sheet, existing=combined)
         self.assertEqual(second, first)
 
@@ -75,7 +75,7 @@ class ImportNativeContributionsTests(unittest.TestCase):
         self.write_sheet([row()])
         first = convert_rows(self.sheet, existing=self.existing)
         combined = self.root / "combined.jsonl"
-        combined.write_text("".join(json.dumps(item, ensure_ascii=False) + "\\n" for item in first), encoding="utf-8")
+        combined.write_text("".join(json.dumps(item, ensure_ascii=False) + "\n" for item in first), encoding="utf-8")
         self.write_sheet([row(answer="A changed answer.")])
         with self.assertRaisesRegex(ValueError, "already exists with different content"):
             convert_rows(self.sheet, existing=combined)
