@@ -15,8 +15,8 @@
 | 57 | Early stopping policy | **Implemented:** deterministic patience/min-delta helper, invalid metric/config tests, optional SFT integration and explicit stop reason; latest CI run 50660002147 passed. |
 | 58 | Training state machine | **Implemented:** SFT training/validation/completion phases are enforced and reported; illegal, unknown, and terminal transitions are tested; latest CI run 50660002147 passed. |
 | 59 | Atomic metrics writing | **Implemented:** SFT metrics stream to a temporary file, are flushed to disk, and replace the published CSV only after success; injected validation failure preserves the previous CSV; latest CI run 50660002147 passed. |
-| 60 | Resume compatibility matrix | Resume tests cover compatible and incompatible config/data changes. |
-| 61 | Resume crash-window tests | Fault injection verifies recovery around checkpoint/manifest writes. |
+| 60 | Resume compatibility matrix | **Implemented:** mismatch matrix tests cover model config, tokenizer, training config and corpus identity. |
+| 61 | Resume crash-window tests | **Implemented:** fault injection verifies atomic checkpoint and manifest preservation when writes fail; true process-kill interruption remains a follow-up. |
 
 ### Data engineering and provenance
 
@@ -27,17 +27,17 @@
 | 64 | Import idempotency | **Implemented:** importing the same slot and exact content again is a no-op; changed content under an existing ID is rejected. |
 | 65 | Source attribution validation | **Implemented:** native audit requires a non-empty author and contributor-specific source notes in addition to source and permission declarations; tests cover contributor attribution. |
 | 66 | Transformation provenance | **Implemented:** native corpus manifest records a named serialization version and SHA-256 of its canonical transformation specification. |
-| 67 | Split leakage audit | Near-duplicate and conversation-level leakage diagnostics. |
+| 67 | Split leakage audit | **Implemented:** exact overlap checks plus lexical near-duplicate candidates (threshold 0.92) fail the audit and require human inspection; semantic leakage remains out of scope. |
 | 68 | Dataset snapshot locking | Training binds to immutable, hash-verified dataset snapshots. |
-| 69 | Dataset diff reports | Readable additions, removals, and edits between snapshots. |
-| 70 | Language metadata validation | BCP 47 tags validated; unknown labels surfaced for review. |
+| 69 | Dataset diff reports | **Implemented:** ID/hash-based added, removed, changed and unchanged snapshot report; conversation text is never copied into the report. |
+| 70 | Language metadata validation | **Implemented:** conservative BCP 47 syntax validator integrated into native dataset audit; it does not assert registry membership or language identity. |
 | 71 | Script distribution report | **Implemented:** existing Unicode script diagnostics plus multilingual byte-tokenizer round-trip audit; CI rejects unknown labels and invalid encoding records. |
 
 ### Tokenizer and model foundations
 
 | # | Milestone | Completion evidence |
 |---:|---|---|
-| 72 | Tokenizer fuzz testing | Random byte and Unicode inputs never crash encode/decode. |
+| 72 | Tokenizer fuzz testing | Pending randomized/property-style byte and Unicode tests. |
 | 73 | Tokenizer compatibility fixtures | Golden fixtures protect saved tokenizer behavior. |
 | 74 | Tokenizer performance baseline | Repeatable encode/decode throughput report. |
 | 75 | Context-window boundary tests | Inputs at and beyond block size handled predictably. |
