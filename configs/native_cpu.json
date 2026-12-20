@@ -1,0 +1,22 @@
+{
+  "seed": 42,
+  "dataset_id": "cluster-native-v1",
+  "data_path": "data/native/native_pretrain.txt",
+  "data_manifest_path": "artifacts/native_corpus_manifest.json",
+  "output_dir": "artifacts/native_pretrain",
+  "train_split": 0.9,
+  "batch_size": 4,
+  "block_size": 32,
+  "max_steps": 100,
+  "eval_interval": 10,
+  "eval_batches": 2,
+  "warmup_steps": 10,
+  "min_lr_ratio": 0.1,
+  "learning_rate": 0.0003,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "n_embd": 32,
+  "n_head": 4,
+  "n_layer": 2,
+  "dropout": 0.1
+}
