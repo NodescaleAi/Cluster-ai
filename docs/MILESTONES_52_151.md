@@ -38,7 +38,7 @@
 | # | Milestone | Completion evidence |
 |---:|---|---|
 | 72 | Tokenizer fuzz testing | **Implemented:** 500 seeded random Unicode strings round-trip exactly; all 256 single-byte values decode safely; tuple input and multilingual fixtures are covered. CI verification pending for this commit. |
-| 73 | Tokenizer compatibility fixtures | Golden fixtures protect saved tokenizer behavior. |
+| 73 | Tokenizer compatibility fixtures | **Implemented:** versioned JSON golden fixtures lock exact ASCII, Hindi and Hinglish UTF-8 token IDs and round-trip decoding; CI verification pending. |
 | 74 | Tokenizer performance baseline | Repeatable encode/decode throughput report. |
 | 75 | Context-window boundary tests | Inputs at and beyond block size handled predictably. |
 | 76 | Attention mask correctness | Causal attention cannot read future tokens. |
