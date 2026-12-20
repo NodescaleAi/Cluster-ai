@@ -277,3 +277,24 @@ python native_training_preflight.py
 ```
 
 This gate checks recorded review evidence, not whether the declarations are truthful. Reviewers must actually verify rights, privacy, safety, correctness, and language quality. The existing 30 seed records remain pending; this milestone does not approve them or start training.
+
+
+## Termux milestones 17–20 — release preparation
+
+The CLI now has a read-only runtime diagnostic:
+
+```sh
+clusterai --doctor
+```
+
+It checks the installed source files, a real PyTorch import, and the local checkpoint at `~/.clusterai/cluster_ai.pt` (overridable with `CLUSTERAI_CHECKPOINT`). It does not train or modify files.
+
+The package release audit is intentionally fail-closed while the draft recipe still uses a moving branch and skips source checksum verification:
+
+```bash
+python scripts/audit_termux_package.py
+```
+
+The unit-test workflow checks the Termux shell launcher syntax and covers the doctor and package-release gate. Passing CI does **not** mean a Termux .deb has been built or that PyTorch runs on Android.
+
+Before the target `pkg install clusterai` command can be announced as working, the release still needs an immutable versioned source archive with a verified SHA-256, an aarch64 package build, a demonstrated PyTorch runtime on the target device, a clean-device install/inference test, and signed APT metadata. No unsigned repository or unverified binary should be installed.
