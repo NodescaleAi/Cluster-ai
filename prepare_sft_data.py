@@ -25,6 +25,9 @@ def split_records(source: Path, validation_fraction: float = 0.1, seed: int = 42
             record = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise ValueError(f"line {line_number}: invalid JSON: {exc.msg}") from exc
+        metadata = record.get("metadata", {}) if isinstance(record, dict) else {}
+        if metadata.get("evaluation_only") is True or metadata.get("split") in {"evaluation", "heldout", "test"}:
+            raise ValueError(f"line {line_number}: evaluation-only record cannot enter SFT training or validation")
         errors, digest = validate_record(record, require_approved=True)
         if errors:
             raise ValueError(f"line {line_number}: " + "; ".join(errors))
