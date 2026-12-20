@@ -30,7 +30,7 @@ def atomic_json_save(payload: dict, destination: str | Path) -> Path:
     os.close(fd)
     temporary_path = Path(temporary_name)
     try:
-        temporary_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        temporary_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         with temporary_path.open("rb") as saved:
             os.fsync(saved.fileno())
         os.replace(temporary_path, path)
