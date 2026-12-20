@@ -65,6 +65,49 @@ class TrainingRunAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hash mismatch"):
                 audit_training_run(manifest_path)
 
+    def test_rejects_non_finite_metrics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "corpus.txt"
+            corpus.write_text("corpus", encoding="utf-8")
+            (root / "metrics.csv").write_text(
+                "step,train_loss,validation_loss,learning_rate\n0,nan,1.0,0.001\n",
+                encoding="utf-8",
+            )
+            manifest = {
+                "schema_version": 1, "status": "running", "completed_steps": 1, "max_steps": 2,
+                "corpus_path": str(corpus), "corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "metrics_file": "metrics.csv", "training_config": {},
+                "training_config_sha256": stable_json_sha256({}),
+                "model_config_sha256": "x", "tokenizer_sha256": "x", "files": {},
+            }
+            path = root / "training_run.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non-finite"):
+                audit_training_run(path)
+
+    def test_rejects_artifact_path_traversal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "corpus.txt"
+            corpus.write_text("corpus", encoding="utf-8")
+            (root / "metrics.csv").write_text(
+                "step,train_loss,validation_loss,learning_rate\n",
+                encoding="utf-8",
+            )
+            manifest = {
+                "schema_version": 1, "status": "running", "completed_steps": 0, "max_steps": 2,
+                "corpus_path": str(corpus), "corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "metrics_file": "metrics.csv", "training_config": {},
+                "training_config_sha256": stable_json_sha256({}),
+                "model_config_sha256": "x", "tokenizer_sha256": "x",
+                "files": {"escape": {"path": "../outside.bin", "sha256": "0" * 64}},
+            }
+            path = root / "training_run.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "escapes"):
+                audit_training_run(path)
+
     def test_rejects_modified_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
