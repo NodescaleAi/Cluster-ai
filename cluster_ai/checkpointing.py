@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 import torch
 
 CHECKPOINT_SCHEMA_VERSION = 1
+RESUME_SCHEMA_VERSION = 1
 
 
 def stable_json_sha256(value: Any) -> str:
@@ -33,7 +35,6 @@ def validate_checkpoint_payload(checkpoint: dict) -> dict:
     missing = sorted(required - checkpoint.keys())
     if missing:
         raise ValueError(f"Checkpoint is missing required fields: {', '.join(missing)}")
-
     metadata = checkpoint.get("checkpoint_metadata")
     if metadata is not None:
         if not isinstance(metadata, dict) or metadata.get("schema_version") != CHECKPOINT_SCHEMA_VERSION:
@@ -42,8 +43,48 @@ def validate_checkpoint_payload(checkpoint: dict) -> dict:
         for key in ("model_config_sha256", "tokenizer_sha256"):
             if metadata.get(key) != expected[key]:
                 raise ValueError(f"Checkpoint {key} does not match its payload.")
-
     return checkpoint
+
+
+def validate_resume_payload(payload: dict, *, model_config: dict, tokenizer_config: dict,
+                            training_config: dict, corpus_sha256: str) -> dict:
+    if not isinstance(payload, dict) or payload.get("resume_schema_version") != RESUME_SCHEMA_VERSION:
+        raise ValueError("Unsupported or invalid resume checkpoint schema.")
+    expected = {
+        "model_config_sha256": stable_json_sha256(model_config),
+        "tokenizer_sha256": stable_json_sha256(tokenizer_config),
+        "training_config_sha256": stable_json_sha256(training_config),
+        "corpus_sha256": corpus_sha256,
+    }
+    metadata = payload.get("resume_metadata")
+    if not isinstance(metadata, dict):
+        raise ValueError("Resume checkpoint is missing resume metadata.")
+    for key, value in expected.items():
+        if metadata.get(key) != value:
+            raise ValueError(f"Resume checkpoint {key} mismatch; refusing to mix incompatible runs.")
+    required = {"model_state_dict", "optimizer_state_dict", "next_step", "rng_state"}
+    missing = sorted(required - payload.keys())
+    if missing:
+        raise ValueError(f"Resume checkpoint is missing fields: {', '.join(missing)}")
+    if type(payload["next_step"]) is not int or payload["next_step"] < 0:
+        raise ValueError("Resume checkpoint next_step must be a non-negative integer.")
+    return payload
+
+
+def capture_rng_state() -> dict:
+    state = {"python": random.getstate(), "torch": torch.get_rng_state()}
+    if torch.cuda.is_available():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def restore_rng_state(state: dict) -> None:
+    if not isinstance(state, dict) or "python" not in state or "torch" not in state:
+        raise ValueError("Resume checkpoint RNG state is incomplete.")
+    random.setstate(state["python"])
+    torch.set_rng_state(state["torch"])
+    if "cuda" in state and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["cuda"])
 
 
 def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> dict:
@@ -57,7 +98,6 @@ def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists() and not overwrite:
         raise FileExistsError(f"Checkpoint already exists: {path}. Pass --overwrite-checkpoints to replace it.")
-
     fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     os.close(fd)
     temporary_path = Path(temporary_name)
@@ -68,7 +108,6 @@ def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool
         if overwrite:
             os.replace(temporary_path, path)
         else:
-            # Hard-link creation is atomic and fails if the destination already exists.
             os.link(temporary_path, path)
             temporary_path.unlink()
     finally:
