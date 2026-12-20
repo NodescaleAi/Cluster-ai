@@ -1,10 +1,30 @@
-"""Deterministic next-token evaluation for a trained Cluster AI checkpoint."""
+"""Deterministic next-token evaluation and provenance helpers."""
 
+import hashlib
+import json
 import math
+from pathlib import Path
 
 import torch
 
 from cluster_ai.tokenizer import ByteTokenizer
+
+
+def sha256_file(path: str | Path) -> str:
+    """Return the SHA-256 digest of a file's exact bytes."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sha256_json(value) -> str:
+    """Hash JSON-compatible data using a stable canonical representation."""
+    encoded = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 @torch.no_grad()
@@ -34,7 +54,6 @@ def evaluate_text(model, tokenizer: ByteTokenizer, text: str, batch_size: int = 
             targets = tokens[start + 1:end + 1]
             if len(inputs) == 0:
                 continue
-            # Batch dimension is explicit; this avoids padding and masked-token ambiguity.
             _, loss = model(inputs.unsqueeze(0), targets.unsqueeze(0))
             count = targets.numel()
             total_loss += float(loss.item()) * count
