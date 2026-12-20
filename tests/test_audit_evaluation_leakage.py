@@ -44,7 +44,7 @@ class EvaluationLeakageTests(unittest.TestCase):
         self.benchmark = self.root / "benchmark.jsonl"
 
     def write(self, path, records):
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\\n" for r in records), encoding="utf-8")
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
 
     def test_passes_when_heldout_text_is_disjoint(self):
         self.write(self.train, [training_record("Explain tokens.", "Tokens represent text.")])
