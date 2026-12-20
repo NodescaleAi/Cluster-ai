@@ -26,7 +26,38 @@ class BenchmarkValidationTests(unittest.TestCase):
             "rubric": ["Accurate"], "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
             "review_status": "approved",
         }
-        self.assertTrue(any("review_notes" in error for error in validate_record(record, 1)))
+        errors = validate_record(record, 1)
+        self.assertTrue(any("review_notes" in error for error in errors))
+        self.assertTrue(any("reviewer_id" in error for error in errors))
+        self.assertTrue(any("reviewed_at" in error for error in errors))
+        self.assertTrue(any("review_checklist" in error for error in errors))
+
+    def test_approved_record_requires_complete_review_provenance(self):
+        record = {
+            "id": "en-002", "language": "en", "prompt": "Define gravity.",
+            "reference_answer": "Gravity attracts masses.", "rubric": ["Accurate"],
+            "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "approved", "review_notes": "Checked against the rubric.",
+            "reviewer_id": "reviewer-alias-01", "reviewed_at": "2026-12-20",
+            "review_checklist": {
+                "language_quality": True, "factual_accuracy": True,
+                "rubric_fit": True, "privacy": True, "rights": True,
+            },
+        }
+        self.assertEqual(validate_record(record, 1), [])
+
+    def test_approved_record_rejects_incomplete_checklist_and_bad_date(self):
+        record = {
+            "id": "en-003", "language": "en", "prompt": "Define gravity.",
+            "reference_answer": "Gravity attracts masses.", "rubric": ["Accurate"],
+            "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "approved", "review_notes": "Reviewed.",
+            "reviewer_id": "alias", "reviewed_at": "20/12/2026",
+            "review_checklist": {"language_quality": True},
+        }
+        errors = validate_record(record, 1)
+        self.assertTrue(any("YYYY-MM-DD" in error for error in errors))
+        self.assertTrue(any("factual_accuracy" in error for error in errors))
 
     def test_rejects_bad_language_and_empty_rubric(self):
         record = {
