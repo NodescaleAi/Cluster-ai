@@ -32,6 +32,15 @@ def benchmark_record(prompt, answer):
         "source": {"id": "original-1", "license": "Project-authored", "attribution": "Created for evaluation"},
         "review_status": "approved",
         "review_notes": "Reviewed for correctness, privacy, safety, language, and rights.",
+        "reviewer_id": "unit-test-reviewer",
+        "reviewed_at": "2026-12-20",
+        "review_checklist": {
+            "language_quality": True,
+            "factual_accuracy": True,
+            "rubric_fit": True,
+            "privacy": True,
+            "rights": True,
+        },
     }
 
 
@@ -44,7 +53,7 @@ class EvaluationLeakageTests(unittest.TestCase):
         self.benchmark = self.root / "benchmark.jsonl"
 
     def write(self, path, records):
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\\n" for r in records), encoding="utf-8")
 
     def test_passes_when_heldout_text_is_disjoint(self):
         self.write(self.train, [training_record("Explain tokens.", "Tokens represent text.")])
