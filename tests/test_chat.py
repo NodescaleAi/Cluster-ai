@@ -1,0 +1,62 @@
+import unittest
+
+import torch
+
+from chat import build_prompt, generate_reply
+from cluster_ai.conversation import END_MARKER
+from cluster_ai.tokenizer import ByteTokenizer
+
+
+class FakeModel:
+    block_size = 256
+
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+        self.received_stop_sequences = None
+
+    def generate(self, context, **kwargs):
+        self.received_stop_sequences = kwargs["stop_sequences"]
+        continuation = self.tokenizer.encode("A generated reply.\n### User: next turn")
+        return torch.tensor([context[0].tolist() + continuation], dtype=torch.long)
+
+
+class ChatGenerationTests(unittest.TestCase):
+    def setUp(self):
+        self.tokenizer = ByteTokenizer()
+        self.messages = [{"role": "user", "content": "Hello"}]
+
+    def test_build_prompt_uses_conversation_format(self):
+        prompt = self.tokenizer.decode(build_prompt(self.messages, self.tokenizer, 256))
+        self.assertIn("### User:\nHello", prompt)
+        self.assertTrue(prompt.endswith("### Assistant:"))
+
+    def test_generate_reply_uses_model_output_not_response_map(self):
+        model = FakeModel(self.tokenizer)
+        reply = generate_reply(model, self.tokenizer, self.messages, torch.device("cpu"))
+        self.assertEqual(reply, "A generated reply.")
+        self.assertEqual(
+            model.received_stop_sequences,
+            [
+                self.tokenizer.encode("\n" + END_MARKER),
+                self.tokenizer.encode("\n### User:"),
+                self.tokenizer.encode("\n### System:"),
+            ],
+        )
+
+    def test_generation_stops_before_next_role_marker(self):
+        model = FakeModel(self.tokenizer)
+        reply = generate_reply(model, self.tokenizer, self.messages, torch.device("cpu"))
+        self.assertNotIn("next turn", reply)
+
+    def test_prompt_keeps_latest_message_when_history_is_too_long(self):
+        history = [
+            {"role": "user", "content": "old " * 30},
+            {"role": "assistant", "content": "old answer " * 30},
+            {"role": "user", "content": "latest question"},
+        ]
+        prompt = self.tokenizer.decode(build_prompt(history, self.tokenizer, 64))
+        self.assertIn("latest question", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()
