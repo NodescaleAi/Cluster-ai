@@ -12,6 +12,7 @@ from pathlib import Path
 
 import torch
 
+from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 
@@ -19,7 +20,7 @@ from cluster_ai.tokenizer import ByteTokenizer
 def inspect_checkpoint(checkpoint_path: Path, max_new_tokens: int = 64, seed: int = 7) -> dict:
     if max_new_tokens < 0:
         raise ValueError("max_new_tokens must be zero or greater")
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    checkpoint = load_checkpoint(checkpoint_path, map_location="cpu")
     required = {"model_state_dict", "model_config", "tokenizer", "validation_loss", "parameter_count"}
     missing = sorted(required - checkpoint.keys())
     if missing:
