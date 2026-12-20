@@ -1,8 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import torch
 
-from cluster_ai.evaluation import evaluate_text
+from cluster_ai.evaluation import evaluate_text, sha256_file, sha256_json
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 
@@ -28,6 +30,23 @@ class EvaluationTests(unittest.TestCase):
         self.model.train()
         evaluate_text(self.model, self.tokenizer, "A sufficiently long evaluation sentence.")
         self.assertTrue(self.model.training)
+
+    def test_rejects_nonpositive_batch_size(self):
+        with self.assertRaisesRegex(ValueError, "batch_size"):
+            evaluate_text(self.model, self.tokenizer, "A sufficiently long evaluation sentence.", batch_size=0)
+
+    def test_file_hash_tracks_exact_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "heldout.txt"
+            path.write_bytes(b"first version")
+            first = sha256_file(path)
+            path.write_bytes(b"second version")
+            self.assertNotEqual(first, sha256_file(path))
+            self.assertEqual(len(first), 64)
+
+    def test_json_hash_is_key_order_independent(self):
+        self.assertEqual(sha256_json({"a": 1, "b": 2}), sha256_json({"b": 2, "a": 1}))
+        self.assertNotEqual(sha256_json({"a": 1}), sha256_json({"a": 2}))
 
 
 if __name__ == "__main__":
