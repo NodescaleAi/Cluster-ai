@@ -234,3 +234,20 @@ Independent model research, built step by step.
 The current checkpoint-compatible tokenizer remains UTF-8 byte-level with a fixed 256-token vocabulary. Regression tests cover round-trips across several writing systems, empty input, vocabulary bounds, invalid token IDs, and checkpoint metadata compatibility. These tests verify text encoding/decoding only; they do not demonstrate that the language model understands those languages.
 
 We are keeping the tokenizer format stable for existing checkpoints. A subword tokenizer migration will require a separately versioned vocabulary, checkpoint conversion strategy, and retraining from random initialization rather than silently changing token IDs.
+
+
+## Real assistant conversation dataset: OpenAssistant OASST1
+
+Cluster AI now has a source importer for the public OpenAssistant OASST1 conversation corpus. OASST1 is a human-generated and human-annotated assistant-style dataset released under Apache-2.0. Its full corpus contains 161,443 messages across 35 languages, but language counts are uneven and do not establish proficiency.
+
+Import a local capped sample:
+
+```bash
+python import_oasst1.py --max-conversations 5000
+```
+
+Or run **GitHub → Actions → Import OpenAssistant OASST1 conversations → Run workflow**. The workflow downloads the upstream ready-for-export messages, filters for positive upstream review, non-deleted and non-synthetic messages, minimum review count, and zero upstream safety/privacy flags, then uploads a short-lived pending-review artifact. The normalized data stays out of Git.
+
+Every record is deliberately marked `pending_human_review`. Do not change it to approved automatically. The upstream review labels are useful filters, not a guarantee of privacy, correctness, or suitability. A human review and the existing strict admission validator are required before splitting or SFT. See [the OASST1 import guide](data/oasst1/README.md) and [the source registry](data/SOURCES.md).
+
+The importer reports conversation counts by language. Hindi should not be assumed to have meaningful coverage; add and evaluate a separate rights-cleared Hindi dataset before making Hindi capability claims.
