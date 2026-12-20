@@ -16,6 +16,12 @@ def item(index, language="en", status="pending_human_review"):
             "permission_basis": "created_by_contributor",
             "review_status": status,
             "language": language,
+            "topic_tags": ["ai_fundamentals"] if status == "approved" else ["ai_fundamentals"],
+            "topic_tag_status": "human_reviewed" if status == "approved" else "proposed_pending_human_review",
+            "review_checklist": {
+                "topic_tags": True, "correctness": True, "privacy": True,
+                "safety": True, "language_quality": True, "rights": True,
+            } if status == "approved" else {},
         },
         "messages": [
             {"role": "user", "content": f"Question {index}?"},
@@ -42,6 +48,13 @@ class NativeAuditTests(unittest.TestCase):
     def test_approved_native_data_is_training_ready_at_audit_level(self):
         report = audit_file(self.write([item(1, status="approved")]))
         self.assertTrue(report["training_ready"])
+
+    def test_approved_record_without_review_evidence_is_not_training_ready(self):
+        row = item(1, status="approved")
+        row["metadata"]["review_checklist"] = {}
+        report = audit_file(self.write([row]))
+        self.assertFalse(report["training_ready"])
+        self.assertTrue(any("missing explicit review checks" in error for error in report["errors"]))
 
     def test_rejects_third_party_dataset_id_or_source(self):
         row = item(1)
