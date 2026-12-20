@@ -1,0 +1,59 @@
+import csv
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from audit_training_run import audit_training_run
+
+
+class TrainingRunAuditTests(unittest.TestCase):
+    def test_valid_completed_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "corpus.txt"
+            corpus.write_text("original training corpus", encoding="utf-8")
+            metrics = root / "metrics.csv"
+            with metrics.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=["step", "train_loss", "validation_loss", "learning_rate"])
+                writer.writeheader()
+                writer.writerow({"step": 0, "train_loss": 1.2, "validation_loss": 1.3, "learning_rate": 0.001})
+                writer.writerow({"step": 9, "train_loss": 0.8, "validation_loss": 0.9, "learning_rate": 0.0001})
+            files = {}
+            for label in ("best_checkpoint", "final_checkpoint"):
+                path = root / (label + ".pt")
+                path.write_bytes(label.encode())
+                files[label] = {"path": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            manifest = {
+                "schema_version": 1, "status": "completed", "completed_steps": 10, "max_steps": 10,
+                "corpus_path": str(corpus), "corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": "x",
+                "model_config_sha256": "x", "tokenizer_sha256": "x", "files": files,
+            }
+            manifest_path = root / "training_run.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            report = audit_training_run(manifest_path)
+            self.assertEqual(report["integrity_check"], "passed")
+            self.assertEqual(report["metrics_rows"], 2)
+
+    def test_rejects_modified_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "corpus.txt"
+            corpus.write_text("changed", encoding="utf-8")
+            manifest = {
+                "schema_version": 1, "status": "running", "completed_steps": 0, "max_steps": 10,
+                "corpus_path": str(corpus), "corpus_sha256": "0" * 64,
+                "metrics_file": "metrics.csv", "training_config": {}, "training_config_sha256": "x",
+                "model_config_sha256": "x", "tokenizer_sha256": "x", "files": {},
+            }
+            (root / "metrics.csv").write_text("step,train_loss,validation_loss,learning_rate\n", encoding="utf-8")
+            path = root / "training_run.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "corpus"):
+                audit_training_run(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
