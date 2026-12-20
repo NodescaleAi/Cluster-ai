@@ -64,6 +64,30 @@ Open the [Native-only Cluster AI training workflow](https://github.com/Nodescale
 
 The workflow is expected to stop at the audit step while the current seed records remain pending. That is an intentional safety gate, not a failure.
 
+
+### Milestone 5 — human review sheet
+
+Export all native examples to a CSV that can be opened in a spreadsheet app:
+
+```bash
+python review_native_dataset.py export \
+  --input data/native/cluster_native_v1.jsonl \
+  --output artifacts/native_review_sheet.csv
+```
+
+Review every conversation. Fill `decision` with `approve` or `reject`. An approval requires `yes` in all five columns: `correctness_checked`, `privacy_checked`, `safety_checked`, `language_checked`, and `rights_confirmed`. A reviewer must not mark rights confirmed unless the contributor's rights and the project's intended use are actually established. Add optional notes for rejected or corrected examples.
+
+Apply the completed sheet to a **new** dataset file; the original seed file is not overwritten:
+
+```bash
+python review_native_dataset.py apply \
+  --input data/native/cluster_native_v1.jsonl \
+  --sheet artifacts/native_review_sheet.csv \
+  --output data/native/cluster_native_v1_reviewed.jsonl
+```
+
+The tool requires exactly one decision for every example and blocks approvals with any unchecked gate. Its checklist records the reviewer's declarations; it cannot independently prove that a review happened or that rights are valid. Keep the reviewed file local until the project owner decides what may be published. Only use an approved, rights-cleared dataset for training.
+
 ## Model and tokenizer
 
 - Decoder-only Transformer initialized from random weights.
