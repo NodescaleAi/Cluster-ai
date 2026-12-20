@@ -249,3 +249,17 @@ python evaluate_benchmark.py \
 ```
 
 Both reports are linked by the benchmark SHA-256 digest. The blind report also records the checkpoint SHA-256 digest, so reviewers can identify the exact checkpoint and benchmark used. Hashes establish file identity, not data quality, provenance truth, or model capability. Store the answer key in a restricted location and do not share it with reviewers before they finish their independent assessment.
+
+
+### Milestone 14 — native training launch preflight
+
+Before preparing a corpus or starting training, run the read-only preflight:
+
+```bash
+python native_training_preflight.py \
+  --dataset data/native/cluster_native_v1.jsonl \
+  --config configs/native_cpu.json \
+  --output artifacts/native_training_preflight.json
+```
+
+It checks the native dataset audit, pending/unapproved record count, dataset ID consistency, and basic training-config fields. It prints blockers and the next actions, but never changes review states, writes a corpus, or starts training. Add `--require-ready` in automation to return a non-zero exit code while blocked. A passing preflight is permission to proceed to corpus preparation only; it is not evidence of dataset quality or model capability.
