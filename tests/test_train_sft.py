@@ -170,8 +170,8 @@ class SFTTrainingTests(unittest.TestCase):
             }, base_path)
             train_path = root / "train.jsonl"
             validation_path = root / "validation.jsonl"
-            train_path.write_text("".join(json.dumps(approved_record(i)) + "\\n" for i in range(4)), encoding="utf-8")
-            validation_path.write_text("".join(json.dumps(approved_record(i + 10)) + "\\n" for i in range(2)), encoding="utf-8")
+            train_path.write_text("".join(json.dumps(approved_record(i)) + "\n" for i in range(4)), encoding="utf-8")
+            validation_path.write_text("".join(json.dumps(approved_record(i + 10)) + "\n" for i in range(2)), encoding="utf-8")
             config_path = root / "sft.json"
             config_path.write_text(json.dumps({
                 "batch_size": 2, "max_steps": 1, "learning_rate": 0.0001,
