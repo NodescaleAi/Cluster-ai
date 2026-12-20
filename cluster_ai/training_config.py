@@ -21,7 +21,8 @@ def validate_training_config(config: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Training config is missing required fields: " + ", ".join(missing))
 
     def number(name: str, *, minimum: float | None = None,
-               maximum: float | None = None, exclusive_min: bool = False) -> float:
+               maximum: float | None = None, exclusive_min: bool = False,
+               exclusive_max: bool = False) -> float:
         value = config[name]
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{name} must be a number.")
@@ -31,8 +32,9 @@ def validate_training_config(config: dict[str, Any]) -> dict[str, Any]:
         if minimum is not None and (result <= minimum if exclusive_min else result < minimum):
             relation = "greater than" if exclusive_min else "at least"
             raise ValueError(f"{name} must be {relation} {minimum}.")
-        if maximum is not None and result > maximum:
-            raise ValueError(f"{name} must be at most {maximum}.")
+        if maximum is not None and (result >= maximum if exclusive_max else result > maximum):
+            relation = "less than" if exclusive_max else "at most"
+            raise ValueError(f"{name} must be {relation} {maximum}.")
         return result
 
     def integer(name: str, *, minimum: int = 1) -> int:
@@ -63,7 +65,7 @@ def validate_training_config(config: dict[str, Any]) -> dict[str, Any]:
     number("learning_rate", minimum=0.0, exclusive_min=True)
     number("weight_decay", minimum=0.0)
     number("grad_clip", minimum=0.0, exclusive_min=True)
-    number("dropout", minimum=0.0, maximum=1.0 - 1e-12)
+    number("dropout", minimum=0.0, maximum=1.0, exclusive_max=True)
     if "warmup_steps" in config:
         integer("warmup_steps", minimum=0)
     if "min_lr_ratio" in config:
