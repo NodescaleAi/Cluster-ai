@@ -10,7 +10,7 @@ import torch
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
-from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits, evaluate, make_windows, run_training
+from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits, evaluate, make_windows, run_training, validate_sft_config
 
 
 def approved_record(index):
