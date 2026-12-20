@@ -32,6 +32,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check evaluation comparison CLI
         run: python compare_evaluations.py --help
+      - name: Check training run audit CLI
+        run: python audit_training_run.py --help
       - name: Smoke-test Transformer forward, backward, and generation
         run: python -m scripts.smoke_test_model
       - name: Audit native dataset without approving or training
