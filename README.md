@@ -8,34 +8,61 @@ Cluster AI uses its own randomly initialized decoder-only Transformer. It does n
 
 ## Native dataset v1
 
-The first original seed set is stored at [data/native/cluster_native_v1.jsonl](data/native/cluster_native_v1.jsonl). It contains 30 original, short assistant conversations written for Cluster AI across English, Hindi, and Hinglish. No external dataset was copied or imported to create this seed.
+The first original seed set is stored at [data/native/cluster_native_v1.jsonl](data/native/cluster_native_v1.jsonl). It contains 30 original seed conversations across English, Hindi, and Hinglish. It is a small bootstrap set, not a capable assistant corpus.
 
-All entries are marked `pending_human_review`. This is an intentionally small seed, not a large-scale language corpus and not proof of language proficiency. A project maintainer must review the examples and settle the dataset's redistribution license before changing their status or publishing a training release.
+Every record is currently `pending_human_review`. Do not change review status until a project maintainer has reviewed the complete example for correctness, privacy, safety, language quality, and rights. The project must also decide and document the redistribution license before approving or publishing the data.
 
-Validate after review:
+### Milestone 1 — native dataset audit
 
-```bash
-python validate_conversation_dataset.py --input data/native/cluster_native_v1.jsonl
-```
-
-Only after every record has been reviewed and approved, create a deterministic split:
+Run a structural and provenance audit:
 
 ```bash
-python prepare_sft_data.py --input data/native/cluster_native_v1.jsonl --output-dir data/sft
+python audit_native_dataset.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output artifacts/native_dataset_audit.json
 ```
 
-Then train the assistant head from a Cluster AI checkpoint:
+The audit reports record counts, language distribution, review status, duplicates, and declared provenance. It does not replace human review or independently prove copyright ownership, consent, factual correctness, or privacy.
+
+### Milestone 2 — deterministic dataset split
+
+After approval, create conversation-level train and validation files. Language stratification keeps each language in both sets when that language has at least two examples:
 
 ```bash
-python train_sft.py \
-  --init-checkpoint artifacts/cluster_ai.pt \
-  --train data/sft/train.jsonl \
-  --validation data/sft/validation.jsonl \
-  --config configs/sft_cpu.json \
-  --output-dir artifacts/sft
+python prepare_sft_data.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output-dir data/sft \
+  --validation-fraction 0.1 \
+  --seed 42 \
+  --stratify-language
 ```
 
-The current SFT config is a smoke/starter run. A 30-example seed cannot create a capable assistant; expand the native dataset substantially with original, reviewed examples before making quality claims.
+Pending or unapproved records are rejected. Whole conversations are kept together to avoid train/validation leakage.
+
+### Milestone 3 — native corpus and fresh training
+
+Prepare a pretraining corpus only from approved native conversations:
+
+```bash
+python prepare_native_corpus.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output data/native/native_pretrain.txt \
+  --manifest artifacts/native_corpus_manifest.json
+```
+
+This command refuses to run while even one record is pending or unapproved. It writes a SHA-256 manifest. The native training configuration uses a fresh random initialization; it does not load the historical MOT checkpoint or any external pretrained model:
+
+```bash
+python train.py --config configs/native_cpu.json --max-steps 100
+```
+
+The 100-step CPU configuration is an engineering smoke run, not a useful-assistant training claim. Thirty short examples are far too little data for a general-purpose model.
+
+### Milestone 4 — gated GitHub Actions training
+
+Open the [Native-only Cluster AI training workflow](https://github.com/NodescaleAi/Cluster-ai/actions/workflows/native-training.yml) and manually run it only after the dataset is reviewed and all records are explicitly approved. The workflow runs tests, requires the native dataset audit to report `training_ready`, prepares the corpus, trains from random initialization, and uploads a short-lived checkpoint/report artifact.
+
+The workflow is expected to stop at the audit step while the current seed records remain pending. That is an intentional safety gate, not a failure.
 
 ## Model and tokenizer
 
