@@ -37,7 +37,7 @@ def load_report(path: str | Path) -> dict:
         raise ValueError(f"{path}: tokens_evaluated must be a positive integer")
     for key in ("mean_loss", "perplexity"):
         value = report[key]
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < (0 if key == "mean_loss" else 0):
             raise ValueError(f"{path}: {key} must be a finite positive number")
     return report
 
@@ -58,7 +58,7 @@ def compare_reports(baseline: dict, candidate: dict) -> dict:
     candidate_loss = float(candidate["mean_loss"])
     baseline_ppl = float(baseline["perplexity"])
     candidate_ppl = float(candidate["perplexity"])
-    if not all(math.isfinite(v) and v > 0 for v in (baseline_loss, candidate_loss, baseline_ppl, candidate_ppl)):
+    if not all(math.isfinite(v) and v >= 0 for v in (baseline_loss, candidate_loss)) or not all(math.isfinite(v) and v > 0 for v in (baseline_ppl, candidate_ppl)):
         raise ValueError("Loss and perplexity values must be finite and positive.")
     delta_loss = candidate_loss - baseline_loss
     delta_ppl = candidate_ppl - baseline_ppl
