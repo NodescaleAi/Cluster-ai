@@ -132,3 +132,17 @@ The seed dataset is small. UTF-8 support is not multilingual competence. Trainin
 ---
 
 **NodeScaleAI · Cluster AI**
+
+### Milestone 7 — original-data contribution pack
+
+Generate a spreadsheet-friendly set of empty contribution slots:
+
+```bash
+python create_native_contribution_pack.py \
+  --output artifacts/native_contribution_pack.csv
+```
+
+The first pack contains 18 slots: six topic areas for each of English (Latin), Hindi (Devanagari), and Hinglish (Latin). It supplies authoring guidance, not prewritten conversations. Contributors must write original questions and answers themselves, identify the contribution/permission basis, and document rights. Keep personal data and private chats out of the dataset.
+
+The generated CSV is a collection worksheet only. It is **not** accepted by the training pipeline, does not create JSONL records, and cannot approve examples. A maintainer must transfer genuinely contributed material into the native dataset format, preserve provenance, and complete the existing human review process. All new material starts as pending; no automatic approval or training is performed.
+
