@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -11,8 +12,8 @@ from pathlib import Path
 import torch
 
 from cluster_ai.checkpointing import (
-    atomic_torch_save, capture_rng_state, checkpoint_metadata, load_checkpoint,
-    restore_rng_state, stable_json_sha256, validate_resume_payload,
+    atomic_json_save, atomic_torch_save, capture_rng_state, checkpoint_metadata,
+    restore_rng_state, sha256_file, stable_json_sha256, validate_resume_payload,
 )
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
@@ -198,6 +199,52 @@ def main() -> None:
         if start_step > max_steps:
             raise ValueError("Resume checkpoint is beyond configured max_steps.")
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    manifest_path = output_dir / "training_run.json"
+    now = datetime.now(timezone.utc).isoformat()
+    if is_resuming and manifest_path.is_file():
+        run_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if run_manifest.get("corpus_sha256") != corpus_sha256 or run_manifest.get("training_config_sha256") != stable_json_sha256(resume_training_config):
+            raise ValueError("Existing training run manifest does not match this resume request.")
+        started_at = run_manifest.get("started_at", now)
+        resume_count = int(run_manifest.get("resume_count", 0)) + 1
+    else:
+        started_at = now
+        resume_count = 0
+
+    def update_run_manifest(status: str, completed_steps: int, *, finished: bool = False) -> None:
+        files = {}
+        for label, path in (
+            ("best_checkpoint", output_dir / "cluster_ai_best.pt"),
+            ("final_checkpoint", output_dir / "cluster_ai.pt"),
+            ("resume_checkpoint", resume_path),
+        ):
+            if path.is_file():
+                files[label] = {"path": path.name, "sha256": sha256_file(path)}
+        manifest = {
+            "schema_version": 1,
+            "status": status,
+            "started_at": started_at,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "finished_at": datetime.now(timezone.utc).isoformat() if finished else None,
+            "resume_count": resume_count,
+            "completed_steps": completed_steps,
+            "max_steps": max_steps,
+            "model_config": model_config,
+            "model_config_sha256": stable_json_sha256(model_config),
+            "tokenizer": tokenizer.to_dict(),
+            "tokenizer_sha256": stable_json_sha256(tokenizer.to_dict()),
+            "training_config": resume_training_config,
+            "training_config_sha256": stable_json_sha256(resume_training_config),
+            "corpus_path": str(corpus_path),
+            "corpus_sha256": corpus_sha256,
+            "metrics_file": log_path.name,
+            "files": files,
+            "device": str(device),
+            "best_validation_loss": best_val if math.isfinite(best_val) else None,
+        }
+        atomic_json_save(manifest, manifest_path)
+
+    update_run_manifest("running", start_step)
 
     print(f"Tokenizer: UTF-8 bytes ({tokenizer.vocab_size} tokens)")
     print(f"Parameters: {parameter_count:,}")
@@ -277,6 +324,7 @@ def main() -> None:
                     "rng_state": capture_rng_state(),
                 }
                 atomic_torch_save(resume_payload, resume_path, overwrite=True)
+                update_run_manifest("running", step + 1)
 
     # Keep final optimizer-updated weights separate from the best validation checkpoint.
     final_checkpoint = {
@@ -298,6 +346,8 @@ def main() -> None:
     atomic_torch_save(
         final_checkpoint, output_dir / "cluster_ai.pt", overwrite=(args.overwrite_checkpoints or is_resuming)
     )
+
+    update_run_manifest("completed", max_steps, finished=True)
 
     print(f"Training finished. Best validation loss: {best_val:.4f}")
     print(f"Final checkpoint: {output_dir / 'cluster_ai.pt'}")
