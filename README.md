@@ -192,3 +192,16 @@ python audit_language_scripts.py \
 The report separates language-tag counts from observed letter/script counts. It flags Hindi records with no Devanagari letters so romanized Hindi can be reviewed separately, and checks obvious annotation/script mismatches in English and Hinglish. It does not automatically rewrite tags or reject romanized Hindi. Add original Devanagari examples only through the contribution and human-review workflow.
 
 This is a data-quality diagnostic, not a language detector or model benchmark. Unicode coverage does not establish multilingual understanding, fluency, factual accuracy, or translation quality.
+
+
+### Milestone 11 — reproducible validation measurements
+
+The training loop now builds a fixed set of validation windows once, using the configured seed plus one. Every checkpoint is evaluated on those same windows, making validation-loss comparisons less noisy and reproducible for a given dataset, configuration, and seed. Training batches remain randomly sampled. The \`--max-steps 0\` override is also rejected instead of silently falling back to the configured step count.
+
+This improves measurement consistency; it does not improve the model's learned knowledge by itself or prove response quality. Keep the validation data genuinely held out and use human-reviewed benchmarks for response-quality assessment.
+
+Run the tests:
+
+\`\`\`bash
+python -m unittest tests.test_training_evaluation -v
+\`\`\`
