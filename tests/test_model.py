@@ -124,10 +124,15 @@ class ModelTests(unittest.TestCase):
     def test_stop_sequence_checks_each_batch_member(self):
         self.model.eval()
         prompt = torch.tensor([[1, 2], [3, 4]], dtype=torch.long)
-        torch.manual_seed(1)
-        generated = self.model.generate(prompt, 1, stop_sequences=[[3, 4, 5]], top_k=1)
+        with torch.no_grad():
+            logits, _ = self.model(prompt)
+            expected_next = int(logits[1, -1].argmax().item())
+        generated = self.model.generate(
+            prompt, 3, stop_sequences=[[4, expected_next]], top_k=1
+        )
         self.assertEqual(generated.size(0), 2)
         self.assertEqual(generated.size(1), 3)
+        self.assertEqual(int(generated[1, -1].item()), expected_next)
 
     def test_generation_rejects_invalid_sampling_options(self):
         prompt = torch.zeros((1, 3), dtype=torch.long)
