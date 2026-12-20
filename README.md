@@ -110,6 +110,41 @@ The topic tags are intentionally marked `proposed_pending_human_review`. Confirm
 - Chat generation samples from the model weights; it does not use a hardcoded response dictionary.
 - The model learns response length from examples and the learned end marker; the generation limit is only a safety ceiling.
 
+## Assistant conversation training (SFT)
+
+The repository includes a real assistant-supervised fine-tuning path. It starts from a Cluster AI checkpoint created by this project; it does not download or use an external pretrained model. The SFT trainer masks user/system prompt tokens with `-100`, so optimization is applied to assistant reply content and the learned end marker. Validation loss is averaged over assistant target tokens only.
+
+After the native dataset has genuinely passed the human-review and rights gates, create separate whole-conversation splits:
+
+```bash
+python prepare_sft_data.py \
+  --input data/native/cluster_native_v1_reviewed.jsonl \
+  --output-dir data/sft \
+  --validation-fraction 0.1 \
+  --seed 42 \
+  --stratify-language
+```
+
+First create a from-scratch native checkpoint using the approved native corpus (see Milestone 3 above). Then fine-tune that checkpoint on the approved conversation splits:
+
+```bash
+python train_sft.py \
+  --init-checkpoint artifacts/native_pretrain/cluster_ai.pt \
+  --train data/sft/train.jsonl \
+  --validation data/sft/validation.jsonl \
+  --config configs/sft_cpu.json \
+  --output-dir artifacts/sft \
+  --cpu
+```
+
+The SFT trainer rejects unapproved records and now rejects any exact conversation appearing in both train and validation. It writes `cluster_ai_sft.pt`, `cluster_ai_sft_best.pt`, metrics, and a report. To chat with a trained SFT checkpoint:
+
+```bash
+python chat.py --checkpoint artifacts/sft/cluster_ai_sft.pt --cpu
+```
+
+**Current status:** this pipeline is implemented and tested, but no native pretraining or SFT run has been performed. The 30 seed conversations are still pending human review, so the approved-data gates correctly prevent training. A working generation code path is not evidence of a capable assistant; useful conversation ability requires a substantially larger original dataset, real training, held-out evaluation, and human review of generated answers.
+
 ## Data and privacy rules
 
 - Do not add third-party corpora, scraped conversations, private chats, personal data, secrets, or credentials to the native dataset.
