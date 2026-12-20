@@ -38,6 +38,33 @@ class TrainingRunAuditTests(unittest.TestCase):
             self.assertEqual(report["integrity_check"], "passed")
             self.assertEqual(report["metrics_rows"], 2)
 
+
+    def test_rejects_modified_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "corpus.txt"
+            corpus.write_text("stable corpus", encoding="utf-8")
+            metrics = root / "metrics.csv"
+            metrics.write_text("step,train_loss,validation_loss,learning_rate\\n0,1.0,1.1,0.001\\n", encoding="utf-8")
+            checkpoint = root / "best.pt"
+            checkpoint.write_bytes(b"original checkpoint")
+            manifest = {
+                "schema_version": 1, "status": "running", "completed_steps": 1, "max_steps": 2,
+                "corpus_path": str(corpus), "corpus_sha256": hashlib.sha256(corpus.read_bytes()).hexdigest(),
+                "metrics_file": "metrics.csv", "training_config": {},
+                "training_config_sha256": stable_json_sha256({}),
+                "model_config_sha256": "x", "tokenizer_sha256": "x",
+                "files": {"best_checkpoint": {
+                    "path": checkpoint.name,
+                    "sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+                }},
+            }
+            manifest_path = root / "training_run.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            checkpoint.write_bytes(b"tampered checkpoint")
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                audit_training_run(manifest_path)
+
     def test_rejects_modified_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
