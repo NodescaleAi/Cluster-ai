@@ -41,3 +41,22 @@ jobs:
             --dataset data/native/cluster_native_v1.jsonl \
             --config configs/native_cpu.json \
             --output artifacts/native_training_preflight.json
+      - name: Build human-review pack (no approvals)
+        run: |
+          python review_native_dataset.py export \
+            --input data/native/cluster_native_v1.jsonl \
+            --output artifacts/native_review_sheet.csv
+          python audit_native_coverage.py \
+            --input data/native/cluster_native_v1.jsonl \
+            --output artifacts/native_coverage_report.json
+      - name: Upload review pack and readiness reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-ai-native-review-pack
+          path: |
+            artifacts/native_review_sheet.csv
+            artifacts/native_dataset_audit.json
+            artifacts/native_training_preflight.json
+            artifacts/native_coverage_report.json
+          if-no-files-found: error
+          retention-days: 14
