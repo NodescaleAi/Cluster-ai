@@ -263,3 +263,17 @@ python native_training_preflight.py \
 ```
 
 It checks the native dataset audit, pending/unapproved record count, dataset ID consistency, and basic training-config fields. It prints blockers and the next actions, but never changes review states, writes a corpus, or starts training. Add `--require-ready` in automation to return a non-zero exit code while blocked. A passing preflight is permission to proceed to corpus preparation only; it is not evidence of dataset quality or model capability.
+
+
+### Milestone 15 — strict human-approval evidence gate
+
+The native dataset audit now refuses to mark an all-approved dataset as training-ready unless every approved record also contains all six explicit review-checklist confirmations (`topic_tags`, `correctness`, `privacy`, `safety`, `language_quality`, and `rights`) and its topic tags are marked `human_reviewed`. The review-sheet importer marks topic tags human-reviewed only when an explicit approval is applied. Merely changing `review_status` to `approved` is no longer enough.
+
+Run the audit and preflight again after completing a genuine review:
+
+```bash
+python audit_native_dataset.py --input data/native/cluster_native_v1.jsonl
+python native_training_preflight.py
+```
+
+This gate checks recorded review evidence, not whether the declarations are truthful. Reviewers must actually verify rights, privacy, safety, correctness, and language quality. The existing 30 seed records remain pending; this milestone does not approve them or start training.
