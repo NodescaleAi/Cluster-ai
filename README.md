@@ -137,7 +137,7 @@ python train_sft.py \
   --cpu
 ```
 
-The SFT trainer rejects unapproved records and now rejects any exact conversation appearing in both train and validation. It writes `cluster_ai_sft.pt`, `cluster_ai_sft_best.pt`, metrics, and a report. To chat with a trained SFT checkpoint:
+The SFT trainer rejects unapproved records and any exact conversation appearing in both train and validation. It validates optimizer settings, enforces legal training/validation state transitions, restores the model's prior mode after validation, and uses optional `early_stopping_patience` plus `early_stopping_min_delta` settings in the JSON config. Metrics are written to a temporary file and published atomically only after a successful run; an interrupted run cannot replace the previous metrics CSV. It writes `cluster_ai_sft.pt`, `cluster_ai_sft_best.pt`, metrics, and a report. To chat with a trained SFT checkpoint:
 
 ```bash
 python chat.py --checkpoint artifacts/sft/cluster_ai_sft.pt --cpu
