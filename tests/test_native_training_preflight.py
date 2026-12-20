@@ -17,6 +17,12 @@ def record(item_id, status="approved"):
             "permission_basis": "created_by_contributor",
             "review_status": status,
             "language": "en",
+            "topic_tags": ["ai_fundamentals"],
+            "topic_tag_status": "human_reviewed" if status == "approved" else "proposed_pending_human_review",
+            "review_checklist": {
+                "topic_tags": True, "correctness": True, "privacy": True,
+                "safety": True, "language_quality": True, "rights": True,
+            } if status == "approved" else {},
         },
         "messages": [
             {"role": "user", "content": "What is a model?"},
