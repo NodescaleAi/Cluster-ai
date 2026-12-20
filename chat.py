@@ -11,15 +11,47 @@ from cluster_ai.tokenizer import ByteTokenizer
 
 
 def build_prompt(messages, tokenizer, block_size):
-    """Keep newest messages that fit; truncate an oversized latest user prompt."""
+    """Keep newest messages that fit without cutting off role/prefix markers."""
+    if not isinstance(block_size, int) or block_size < 1:
+        raise ValueError("block_size must be a positive integer")
     working = list(messages)
+    if not working:
+        raise ValueError("messages must contain at least one message")
+
     while len(working) > 1:
         token_ids = tokenizer.encode(format_messages(working, add_assistant_prefix=True))
         if len(token_ids) <= block_size:
             return token_ids
         working.pop(0)
-    token_ids = tokenizer.encode(format_messages(working, add_assistant_prefix=True))
-    return token_ids[-block_size:] if len(token_ids) > block_size else token_ids
+
+    latest = working[0]
+    role = latest.get("role")
+    if role not in ROLE_MARKERS:
+        raise ValueError(f"unsupported latest message role: {role!r}")
+    content = latest.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("latest message content must be a non-empty string")
+
+    prefix_ids = tokenizer.encode(ROLE_MARKERS[role] + "\n")
+    suffix_ids = tokenizer.encode("\n" + ROLE_MARKERS["assistant"])
+    content = content.strip()
+    budget = block_size - len(prefix_ids) - len(suffix_ids)
+    if budget < 1:
+        raise ValueError("block_size is too small for the chat role markers")
+
+    # Binary search a character-aligned suffix to avoid splitting UTF-8 characters.
+    low, high, best = 1, len(content), None
+    while low <= high:
+        middle = (low + high) // 2
+        candidate_ids = tokenizer.encode(content[-middle:])
+        if len(candidate_ids) <= budget:
+            best = candidate_ids
+            low = middle + 1
+        else:
+            high = middle - 1
+    if best is None:
+        raise ValueError("block_size is too small for any latest-message content")
+    return prefix_ids + best + suffix_ids
 
 
 def generate_reply(model, tokenizer, messages, device, max_new_tokens=512,
@@ -80,7 +112,8 @@ def main() -> None:
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)
     model.to(device).eval()
 
-    sft_stage = checkpoint.get("sft", {}).get("stage")
+    sft_metadata = checkpoint.get("sft")
+    sft_stage = sft_metadata.get("stage") if isinstance(sft_metadata, dict) else None
     print("Cluster AI terminal chat")
     print(f"Device: {device} | checkpoint step: {checkpoint.get('step', 'unknown')}")
     print(f"Training stage: {sft_stage or 'pretraining_or_unknown'}")
