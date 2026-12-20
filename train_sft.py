@@ -20,6 +20,7 @@ from cluster_ai.early_stopping import EarlyStopping
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
+from cluster_ai.training_state import TrainingState
 
 
 def encode_record(record: dict, tokenizer: ByteTokenizer) -> tuple[list[int], list[bool]]:
@@ -255,6 +256,8 @@ def run_training(args) -> dict:
         EarlyStopping(config["early_stopping_patience"], config.get("early_stopping_min_delta", 0.0))
         if "early_stopping_patience" in config else None
     )
+    run_state = TrainingState()
+    run_state.transition("training")
 
     with metrics_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=["step", "train_loss", "validation_loss", "validation_target_tokens"])
@@ -274,7 +277,13 @@ def run_training(args) -> dict:
             final_train_loss = float(loss.item())
 
             if step % eval_interval == 0 or step == steps - 1:
-                val_loss, target_tokens = evaluate(model, validation_windows, batch_size, device)
+                run_state.transition("validating")
+                try:
+                    val_loss, target_tokens = evaluate(model, validation_windows, batch_size, device)
+                except Exception:
+                    run_state.transition("failed")
+                    raise
+                run_state.transition("training")
                 writer.writerow({
                     "step": step, "train_loss": final_train_loss,
                     "validation_loss": val_loss, "validation_target_tokens": target_tokens,
@@ -306,6 +315,7 @@ def run_training(args) -> dict:
                     stop_reason = "early_stopping_patience_exhausted"
                     break
 
+    run_state.transition("completed")
     final = dict(checkpoint)
     final.update({
         "model_state_dict": model.state_dict(),
@@ -332,6 +342,8 @@ def run_training(args) -> dict:
         "base_checkpoint": str(args.init_checkpoint),
         "optimizer_steps_completed": completed_steps,
         "stop_reason": stop_reason,
+        "run_state": run_state.current,
+        "run_state_history": run_state.history,
         "train_conversations": len(train_records),
         "validation_conversations": len(validation_records),
         "train_windows": len(train_windows),
