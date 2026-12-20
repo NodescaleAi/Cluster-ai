@@ -34,6 +34,20 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
 
+    data_manifest = None
+    manifest_path = config.get("data_manifest_path")
+    if manifest_path:
+        data_manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        expected_dataset = config.get("dataset_id")
+        if expected_dataset and data_manifest.get("dataset_id") != expected_dataset:
+            raise ValueError("Dataset manifest ID does not match the training config.")
+        if not data_manifest.get("training_ready"):
+            raise ValueError("Dataset manifest is not marked training_ready; refusing to train.")
+        corpus_bytes = Path(config["data_path"]).read_bytes()
+        import hashlib
+        if hashlib.sha256(corpus_bytes).hexdigest() != data_manifest.get("corpus_sha256"):
+            raise ValueError("Prepared corpus hash does not match its provenance manifest.")
+
     text = Path(config["data_path"]).read_text(encoding="utf-8")
     if not text.strip():
         raise ValueError("Training corpus is empty. Prepare a UTF-8 text corpus first.")
@@ -151,6 +165,11 @@ def main() -> None:
                         "validation_loss": best_val,
                         "step": step,
                         "parameter_count": parameter_count,
+                        "data_provenance": {
+                            "dataset_id": data_manifest.get("dataset_id") if data_manifest else "legacy_or_unspecified",
+                            "corpus_sha256": data_manifest.get("corpus_sha256") if data_manifest else None,
+                            "source_dataset_sha256": data_manifest.get("source_dataset_sha256") if data_manifest else None,
+                        },
                     }
                     temporary_path = output_dir / "cluster_ai.tmp.pt"
                     torch.save(checkpoint, temporary_path)
@@ -175,6 +194,11 @@ def main() -> None:
         "step": max_steps - 1,
         "optimizer_steps_completed": max_steps,
         "parameter_count": parameter_count,
+        "data_provenance": {
+            "dataset_id": data_manifest.get("dataset_id") if data_manifest else "legacy_or_unspecified",
+            "corpus_sha256": data_manifest.get("corpus_sha256") if data_manifest else None,
+            "source_dataset_sha256": data_manifest.get("source_dataset_sha256") if data_manifest else None,
+        },
     }
     final_temporary_path = output_dir / "cluster_ai.final.tmp.pt"
     torch.save(final_checkpoint, final_temporary_path)
