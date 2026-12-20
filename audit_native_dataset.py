@@ -13,7 +13,7 @@ NATIVE_SOURCE_PREFIXES = (
     "Original seed conversation authored specifically for the Cluster AI project",
     "Original contributor-authored content submitted specifically for Cluster AI",
 )
-ALLOWED_PERMISSION_BASES = {
+REQUIRED_REVIEW_CHECKS = (\n    "topic_tags", "correctness", "privacy", "safety", "language_quality", "rights"\n)\n\nALLOWED_PERMISSION_BASES = {
     "created_by_contributor",
     "public_domain",
     "license_permits_training",
@@ -73,7 +73,7 @@ def audit_file(path: Path) -> dict:
         "pending_or_unapproved_records": pending,
         "errors": errors,
         "passed": total > 0 and not errors,
-        "training_ready": total > 0 and not errors and pending == 0,
+        "training_ready": total > 0 and not errors and pending == 0 and not approval_errors,
         "note": "Structural/provenance declarations are checked; human review is still required for correctness, privacy, safety, and rights.",
     }
 
