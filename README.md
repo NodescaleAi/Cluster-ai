@@ -161,3 +161,19 @@ The importer skips untouched blank slots and rejects incomplete rows, unsupporte
 
 Every imported record is marked `pending_human_review`; topic tags remain proposed. The original dataset is never overwritten, and the candidate output is not automatically training-ready. Run the native dataset audit on the candidate, then export and complete the existing human review process before any training. Do not publish contributor details or private contact information in the dataset.
 
+
+
+### Milestone 9 — held-out evaluation and leakage protection
+
+Keep evaluation prompts and reference answers in a separate benchmark JSONL file. Do not copy benchmark records into the native conversation dataset or SFT training file. Mark any reserved conversation record with `metadata.evaluation_only=true` or `metadata.split="evaluation"`; the SFT splitter rejects these records.
+
+Before reporting benchmark results, compare the approved SFT training file with the separately reviewed benchmark:
+
+```bash
+python audit_evaluation_leakage.py \\
+  --training data/sft/train.jsonl \\
+  --benchmark data/evaluation/native_eval_v1.jsonl \\
+  --output artifacts/evaluation_leakage_audit.json
+```
+
+The check requires approved records in both inputs and rejects exact normalized overlap between any training message and a benchmark prompt/reference answer. A passing report only rules out this narrow form of exact-text contamination. It cannot detect paraphrases, semantic leakage, facts shared between sets, or data contamination in earlier checkpoints. Keep held-out examples private from training authors and review their provenance independently. Do not create or approve evaluation examples automatically; write original questions and reference answers, document rights, and complete human review first.
