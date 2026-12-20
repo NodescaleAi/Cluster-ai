@@ -113,7 +113,7 @@ def run_evaluation(args) -> dict:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    key_path = args.answer_key_output or args.output.with_name(args.output.stem + "_answer_key.json")
+    key_path = getattr(args, "answer_key_output", None) or args.output.with_name(args.output.stem + "_answer_key.json")
     key_report = {"status": "restricted_answer_key", "benchmark_sha256": report["benchmark_sha256"], "records": answer_key, "notice": "Keep restricted until blind review is complete."}
     key_path.parent.mkdir(parents=True, exist_ok=True)
     key_path.write_text(json.dumps(key_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
