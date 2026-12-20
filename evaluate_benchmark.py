@@ -32,7 +32,7 @@ def load_approved_benchmark(path: Path) -> list[dict]:
 
 @torch.no_grad()
 def generate_answer(model, tokenizer, prompt: str, max_new_tokens: int, device,
-                    temperature: float, top_k: int | None) -> str:
+                    temperature: float, top_k: int | None) -> tuple[str, dict]:
     prefix = ROLE_MARKERS["user"] + "\n" + prompt.strip() + "\n" + ROLE_MARKERS["assistant"] + "\n"
     input_ids = tokenizer.encode(prefix)
     if len(input_ids) > model.block_size:
