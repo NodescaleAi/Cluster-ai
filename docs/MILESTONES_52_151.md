@@ -25,8 +25,8 @@
 | 62 | Dataset schema versioning | **Implemented:** explicit root schema v1, lossless legacy annotation migration, unknown-version rejection, and focused tests. |
 | 63 | Stable record identifiers | **Implemented:** importer maps IDs to content hashes and rejects conflicting ID reuse and duplicate content across slots. |
 | 64 | Import idempotency | **Implemented:** importing the same slot and exact content again is a no-op; changed content under an existing ID is rejected. |
-| 65 | Source attribution validation | Every record has traceable origin and contribution metadata. |
-| 66 | Transformation provenance | Prepared examples record deterministic transformation version. |
+| 65 | Source attribution validation | **Implemented:** native audit requires a non-empty author and contributor-specific source notes in addition to source and permission declarations; tests cover contributor attribution. |
+| 66 | Transformation provenance | **Implemented:** native corpus manifest records a named serialization version and SHA-256 of its canonical transformation specification. |
 | 67 | Split leakage audit | Near-duplicate and conversation-level leakage diagnostics. |
 | 68 | Dataset snapshot locking | Training binds to immutable, hash-verified dataset snapshots. |
 | 69 | Dataset diff reports | Readable additions, removals, and edits between snapshots. |
