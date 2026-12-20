@@ -58,6 +58,8 @@ class BenchmarkEvaluationTests(unittest.TestCase):
             self.assertEqual(saved["records"], 1)
             self.assertEqual(saved["results"][0]["id"], "hi-001")
             self.assertIn("generated_answer", saved["results"][0])
+            self.assertIn("generation_diagnostics", saved["results"][0])
+            self.assertEqual(saved["seed"], 7)
             self.assertEqual(saved["results"][0]["review_status"], "pending_human_model_output_review")
             self.assertTrue(saved["limitations"])
 
