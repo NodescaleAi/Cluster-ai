@@ -9,6 +9,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import random
 from pathlib import Path
 
@@ -248,6 +249,7 @@ def run_training(args) -> dict:
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
     metrics_path = output / "sft_metrics.csv"
+    metrics_tmp_path = output / "sft_metrics.csv.tmp"
     best_validation = math.inf
     final_train_loss = math.nan
     completed_steps = 0
@@ -259,7 +261,7 @@ def run_training(args) -> dict:
     run_state = TrainingState()
     run_state.transition("training")
 
-    with metrics_path.open("w", newline="", encoding="utf-8") as stream:
+    with metrics_tmp_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=["step", "train_loss", "validation_loss", "validation_target_tokens"])
         writer.writeheader()
         for step in range(steps):
@@ -315,6 +317,7 @@ def run_training(args) -> dict:
                     stop_reason = "early_stopping_patience_exhausted"
                     break
 
+    metrics_tmp_path.replace(metrics_path)
     run_state.transition("completed")
     final = dict(checkpoint)
     final.update({
