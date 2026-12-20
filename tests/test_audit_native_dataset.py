@@ -56,6 +56,14 @@ class NativeAuditTests(unittest.TestCase):
         self.assertFalse(report["passed"])
         self.assertTrue(any("duplicate" in error for error in report["errors"]))
 
+    def test_accepts_original_contributor_content_with_permission_declaration(self):
+        row = item(9, status="pending_human_review")
+        row["metadata"]["source"] = "Original contributor-authored content submitted specifically for Cluster AI"
+        row["metadata"]["permission_basis"] = "written_permission"
+        report = audit_file(self.write([row]))
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_ready"])
+
 
 if __name__ == "__main__":
     unittest.main()
