@@ -42,10 +42,13 @@ class TrainingRecoveryIntegrationTests(unittest.TestCase):
             config_path.write_text(json.dumps(config), encoding="utf-8")
 
             def run(*args):
-                return subprocess.run(
+                result = subprocess.run(
                     [sys.executable, str(ROOT / "train.py"), "--config", str(config_path), *args],
-                    cwd=ROOT, text=True, capture_output=True, check=True,
+                    cwd=ROOT, text=True, capture_output=True,
                 )
+                if result.returncode:
+                    self.fail("Training command failed.\\nSTDOUT:\\n" + result.stdout + "\\nSTDERR:\\n" + result.stderr)
+                return result
 
             first = run()
             self.assertIn("Training finished", first.stdout)
