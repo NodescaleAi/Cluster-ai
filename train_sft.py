@@ -111,7 +111,7 @@ def ensure_disjoint_splits(train_records: list[dict], validation_records: list[d
         if errors or digest is None:
             raise ValueError("Validation split contains a conversation that failed approval validation.")
         if digest in train_hashes:
-            raise ValueError("Conversation-level leakage: a conversation appears in both train and validation splits.")
+            raise ValueError("conversation-level leakage: a conversation appears in both train and validation splits.")
 
 
 def batch_from_windows(windows, indices, device):
