@@ -178,8 +178,35 @@ def evaluate(model, windows, batch_size: int, device) -> tuple[float, int]:
     return total_loss / total_targets, total_targets
 
 
+def validate_sft_config(config: dict) -> dict:
+    """Validate SFT optimizer and run settings before loading data or writing artifacts."""
+    if not isinstance(config, dict):
+        raise ValueError("SFT config must be a JSON object.")
+    for name in ("batch_size", "max_steps", "eval_interval"):
+        value = config.get(name)
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{name} must be a positive integer.")
+    for name, minimum, exclusive in (
+        ("learning_rate", 0.0, True),
+        ("weight_decay", 0.0, False),
+        ("grad_clip", 0.0, True),
+    ):
+        value = config.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{name} must be a finite number.")
+        if not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be a finite number.")
+        invalid = value <= minimum if exclusive else value < minimum
+        if invalid:
+            relation = "greater than" if exclusive else "at least"
+            raise ValueError(f"{name} must be {relation} {minimum}.")
+    return config
+
+
 def run_training(args) -> dict:
-    config = json.loads(args.config.read_text(encoding="utf-8"))
+    config = validate_sft_config(json.loads(args.config.read_text(encoding="utf-8")))
+    if args.max_steps is not None and (type(args.max_steps) is not int or args.max_steps < 1):
+        raise ValueError("--max-steps must be a positive integer when provided.")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
@@ -199,14 +226,12 @@ def run_training(args) -> dict:
     train_windows = make_windows(train_records, tokenizer, int(model_config["block_size"]))
     validation_windows = make_windows(validation_records, tokenizer, int(model_config["block_size"]))
 
-    batch_size = int(config.get("batch_size", 4))
-    steps = int(args.max_steps or config.get("max_steps", 100))
-    learning_rate = float(config.get("learning_rate", 1e-4))
-    weight_decay = float(config.get("weight_decay", 0.01))
-    grad_clip = float(config.get("grad_clip", 1.0))
-    eval_interval = max(1, int(config.get("eval_interval", 25)))
-    if batch_size < 1 or steps < 1 or learning_rate <= 0:
-        raise ValueError("batch_size, max_steps, and learning_rate must be positive.")
+    batch_size = config["batch_size"]
+    steps = args.max_steps if args.max_steps is not None else config["max_steps"]
+    learning_rate = float(config["learning_rate"])
+    weight_decay = float(config["weight_decay"])
+    grad_clip = float(config["grad_clip"])
+    eval_interval = config["eval_interval"]
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
     output = args.output_dir
