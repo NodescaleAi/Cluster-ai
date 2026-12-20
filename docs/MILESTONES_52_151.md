@@ -31,7 +31,7 @@
 | 68 | Dataset snapshot locking | Training binds to immutable, hash-verified dataset snapshots. |
 | 69 | Dataset diff reports | Readable additions, removals, and edits between snapshots. |
 | 70 | Language metadata validation | BCP 47 tags validated; unknown labels surfaced for review. |
-| 71 | Script distribution report | Unicode script statistics with mixed-script warnings. |
+| 71 | Script distribution report | **Implemented:** existing Unicode script diagnostics plus multilingual byte-tokenizer round-trip audit; CI rejects unknown labels and invalid encoding records. |
 
 ### Tokenizer and model foundations
 
