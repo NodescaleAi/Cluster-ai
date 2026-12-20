@@ -5,6 +5,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 
 from cluster_ai.checkpointing import stable_json_sha256
@@ -48,7 +49,13 @@ def audit_training_run(manifest_path: Path) -> dict:
     if not corpus.is_file() or sha256_file(corpus) != manifest["corpus_sha256"]:
         raise ValueError("Training corpus is missing or its SHA-256 does not match.")
 
-    metrics_path = manifest_path.parent / manifest["metrics_file"]
+    run_root = manifest_path.parent.resolve()
+    metrics_relative = Path(manifest["metrics_file"])
+    if metrics_relative.is_absolute() or ".." in metrics_relative.parts:
+        raise ValueError("Training metrics path must stay inside the run directory.")
+    metrics_path = (run_root / metrics_relative).resolve()
+    if run_root not in metrics_path.parents:
+        raise ValueError("Training metrics path escapes the run directory.")
     if not metrics_path.is_file():
         raise ValueError("Training metrics CSV is missing.")
     with metrics_path.open("r", newline="", encoding="utf-8") as source:
@@ -57,7 +64,18 @@ def audit_training_run(manifest_path: Path) -> dict:
         if not expected.issubset(set(reader.fieldnames or [])):
             raise ValueError("Training metrics CSV has an invalid header.")
         rows = list(reader)
-    steps = [int(row["step"]) for row in rows]
+    steps = []
+    for row in rows:
+        try:
+            step = int(row["step"])
+            numeric = [float(row[key]) for key in ("train_loss", "validation_loss", "learning_rate")]
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ValueError("Metrics contain invalid numeric values.") from exc
+        if any(not math.isfinite(value) for value in numeric):
+            raise ValueError("Metrics contain non-finite values.")
+        if numeric[0] < 0 or numeric[1] < 0 or numeric[2] < 0:
+            raise ValueError("Metrics losses and learning rate must be non-negative.")
+        steps.append(step)
     if any(step < 0 or step >= int(manifest["completed_steps"]) for step in steps):
         raise ValueError("Metrics contain a step outside the completed training range.")
     if steps != sorted(set(steps)):
@@ -66,7 +84,11 @@ def audit_training_run(manifest_path: Path) -> dict:
     verified_files = {}
     for label, details in manifest["files"].items():
         relative = Path(details["path"])
-        path = relative if relative.is_absolute() else manifest_path.parent / relative
+        if relative.is_absolute() or ".." in relative.parts:
+            raise ValueError(f"Manifest artifact path escapes the run directory: {label}")
+        path = (run_root / relative).resolve()
+        if run_root not in path.parents:
+            raise ValueError(f"Manifest artifact path escapes the run directory: {label}")
         if not path.is_file():
             raise ValueError(f"Manifest file is missing: {label}")
         actual = sha256_file(path)
