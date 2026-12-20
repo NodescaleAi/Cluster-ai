@@ -86,19 +86,24 @@ class CheckpointLifecycleTests(unittest.TestCase):
             )
 
     def test_rejects_invalid_resume_step(self):
+        model_config = {"vocab_size": 256}
+        tokenizer_config = {"type": "utf8_byte"}
+        training_config = {"max_steps": 2}
         payload = {
             "resume_schema_version": 1,
             "resume_metadata": {
-                "model_config_sha256": "x", "tokenizer_sha256": "x",
-                "training_config_sha256": "x", "corpus_sha256": "x",
+                "model_config_sha256": stable_json_sha256(model_config),
+                "tokenizer_sha256": stable_json_sha256(tokenizer_config),
+                "training_config_sha256": stable_json_sha256(training_config),
+                "corpus_sha256": "x",
             },
             "model_state_dict": {}, "optimizer_state_dict": {},
             "next_step": -1, "rng_state": {},
         }
         with self.assertRaisesRegex(ValueError, "next_step"):
             validate_resume_payload(
-                payload, model_config={}, tokenizer_config={},
-                training_config={}, corpus_sha256="x",
+                payload, model_config=model_config, tokenizer_config=tokenizer_config,
+                training_config=training_config, corpus_sha256="x",
             )
 
     def test_rng_state_round_trip(self):
