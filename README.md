@@ -170,9 +170,9 @@ Keep evaluation prompts and reference answers in a separate benchmark JSONL file
 Before reporting benchmark results, compare the approved SFT training file with the separately reviewed benchmark:
 
 ```bash
-python audit_evaluation_leakage.py \\
-  --training data/sft/train.jsonl \\
-  --benchmark data/evaluation/native_eval_v1.jsonl \\
+python audit_evaluation_leakage.py \
+  --training data/sft/train.jsonl \
+  --benchmark data/evaluation/native_eval_v1.jsonl \
   --output artifacts/evaluation_leakage_audit.json
 ```
 
