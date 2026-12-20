@@ -75,6 +75,15 @@ class EvaluationLeakageTests(unittest.TestCase):
         report = audit_leakage(self.train, self.benchmark)
         self.assertEqual(report["exact_text_overlaps"][0]["field"], "reference_answer")
 
+    def test_flags_near_duplicate_heldout_text_for_review(self):
+        training_text = "A sufficiently long explanation about tokenizer byte encoding and Unicode round trips."
+        benchmark_text = "A sufficiently long explanation about tokenizer byte encoding and Unicode round trips!"
+        self.write(self.train, [training_record("Explain this tokenizer behavior in detail.", training_text)])
+        self.write(self.benchmark, [benchmark_record("What is a parser?", benchmark_text)])
+        report = audit_leakage(self.train, self.benchmark)
+        self.assertEqual(report["status"], "failed")
+        self.assertTrue(report["near_duplicate_candidates"][0]["review_required"])
+
     def test_rejects_unapproved_benchmark(self):
         self.write(self.train, [training_record("Explain tokens.", "Tokens represent text.")])
         row = benchmark_record("What is a parser?", "A parser analyzes structure.")
