@@ -205,3 +205,26 @@ Run the tests:
 \`\`\`bash
 python -m unittest tests.test_training_evaluation -v
 \`\`\`
+
+
+### Milestone 12 — checkpoint generation diagnostics
+
+Generate answers from a reviewed, held-out benchmark and save them for human assessment:
+
+```bash
+python evaluate_benchmark.py \
+  --checkpoint artifacts/cluster_ai.pt \
+  --benchmark data/evaluation/native_eval_v1.jsonl \
+  --output artifacts/benchmark_review.json \
+  --seed 42 --temperature 0.8 --top-k 40 --cpu
+```
+
+Each benchmark prompt receives a deterministic random-number stream derived from the configured seed and its position, making repeated runs comparable when the checkpoint, benchmark order, runtime, and sampling settings are unchanged. The report now includes generated-token count, unique-token ratio, and repeated bigram/trigram fractions for each answer. These are token-pattern diagnostics only; they do not score correctness, helpfulness, coherence, or language fluency. Every output remains `pending_human_model_output_review`.
+
+Run the focused checks with:
+
+```bash
+python -m unittest tests.test_generation_metrics tests.test_evaluate_benchmark -v
+```
+
+Repetition penalties and sampling settings can change surface patterns, but they cannot create missing knowledge or repair an inadequate dataset. Do not tune against the held-out benchmark itself; use a separate development set for iterative tuning, and keep the final benchmark blind.
