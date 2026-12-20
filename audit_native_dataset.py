@@ -13,7 +13,8 @@ NATIVE_SOURCE_PREFIXES = (
     "Original seed conversation authored specifically for the Cluster AI project",
     "Original contributor-authored content submitted specifically for Cluster AI",
 )
-REQUIRED_REVIEW_CHECKS = (\n    "topic_tags", "correctness", "privacy", "safety", "language_quality", "rights"\n)\n\nALLOWED_PERMISSION_BASES = {
+REQUIRED_REVIEW_CHECKS = ("topic_tags", "correctness", "privacy", "safety", "language_quality", "rights")
+ALLOWED_PERMISSION_BASES = {
     "created_by_contributor",
     "public_domain",
     "license_permits_training",
@@ -42,6 +43,9 @@ def audit_file(path: Path) -> dict:
         record_errors, digest = validate_record(record, require_approved=False)
         errors.extend(f"line {line_number}: {error}" for error in record_errors)
         metadata = record.get("metadata", {}) if isinstance(record, dict) else {}
+        if not isinstance(metadata, dict):
+            errors.append(f"line {line_number}: metadata must be an object")
+            continue
         if metadata.get("dataset_id") != NATIVE_DATASET_ID:
             errors.append(f"line {line_number}: unexpected dataset_id")
         source = metadata.get("source", "")
@@ -54,7 +58,23 @@ def audit_file(path: Path) -> dict:
             errors.append(f"line {line_number}: metadata.language must be non-empty")
         else:
             languages[language] += 1
-        statuses[str(metadata.get("review_status", "missing"))] += 1
+
+        status = str(metadata.get("review_status", "missing"))
+        statuses[status] += 1
+        if status == "approved":
+            checklist = metadata.get("review_checklist", {})
+            if not isinstance(checklist, dict):
+                checklist = {}
+            missing = [key for key in REQUIRED_REVIEW_CHECKS if checklist.get(key) is not True]
+            if missing:
+                errors.append(
+                    f"line {line_number}: approved record missing explicit review checks: {', '.join(missing)}"
+                )
+            tags = metadata.get("topic_tags")
+            if not isinstance(tags, list) or not any(isinstance(tag, str) and tag.strip() for tag in tags):
+                errors.append(f"line {line_number}: approved record must have non-empty topic_tags")
+            if metadata.get("topic_tag_status") != "human_reviewed":
+                errors.append(f"line {line_number}: approved record topic tags are not human_reviewed")
         if digest:
             if digest in seen:
                 errors.append(f"line {line_number}: duplicate conversation")
@@ -73,8 +93,8 @@ def audit_file(path: Path) -> dict:
         "pending_or_unapproved_records": pending,
         "errors": errors,
         "passed": total > 0 and not errors,
-        "training_ready": total > 0 and not errors and pending == 0 and not approval_errors,
-        "note": "Structural/provenance declarations are checked; human review is still required for correctness, privacy, safety, and rights.",
+        "training_ready": total > 0 and not errors and pending == 0,
+        "note": "Training readiness requires explicit human review checklist evidence, reviewed topic tags, and no pending or rejected records.",
     }
 
 
