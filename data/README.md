@@ -1,51 +1,25 @@
-# Training and evaluation data
+# Cluster AI data
 
-Training corpora, raw downloads, and evaluation text are intentionally excluded from Git. Keep authorized datasets on your own machine or in access-controlled storage. Do not commit private data, credentials, or model checkpoints.
+## Native conversation dataset
 
-## Multilingual corpora
+The original project seed is stored in `native/cluster_native_v1.jsonl`. Each line is a complete conversation with provenance and review metadata. The current seed contains 30 English, Hindi, and Hinglish examples, all marked `pending_human_review`.
 
-The current tokenizer encodes UTF-8 bytes, so it can represent text in any Unicode writing system without an unknown-character vocabulary. This does **not** mean the model already understands every language. It must be trained on substantial, high-quality examples for each language and script.
-
-Prepare one UTF-8 plain-text file per language, using a language tag as the filename:
-
-```text
-my_language_data/
-  en.txt
-  hi.txt
-  ur.txt
-  ar.txt
-  bn.txt
-  ta.txt
-  fr.txt
-  es.txt
-```
-
-Use valid BCP-47 or ISO-style language tags where possible (for example `en`, `hi`, `ur`, `ar`, `bn`, `ta`). Include native-script material where applicable. Each file should contain clean paragraphs, not just a few sample sentences.
-
-Mix the files into a single corpus:
+Review the complete dataset before approving any record. Do not bulk-change review status without checking the content. The strict validator rejects pending records:
 
 ```bash
-python prepare_multilingual_data.py --input-dir /path/to/my_language_data --output data/train.txt
+python validate_conversation_dataset.py --input data/native/cluster_native_v1.jsonl
 ```
 
-The script interleaves paragraphs from the language files and adds language labels. It does not translate text, verify language quality, or guarantee equal token counts. Review corpus size and balance before training. Include regional variants and scripts only when you have suitable data.
-
-## Dataset manifest
-
-Keep a private copy of `manifest.example.json` for each dataset and record source, license, collection date, languages, and preprocessing. Set `approved_for_training` to true only after verifying that the source and license permit the intended use. Do not commit manifests that reveal private sources or sensitive collection details.
-
-## Preparing a single-language corpus
+After review, update only the records that have actually been approved, then split whole conversations:
 
 ```bash
-python prepare_data.py --input /path/to/authorized_training.txt --output data/train.txt
+python prepare_sft_data.py --input data/native/cluster_native_v1.jsonl --output-dir data/sft
 ```
 
-## Evaluating a checkpoint
+The split outputs and checkpoints are local artifacts and should remain out of Git.
 
-Keep held-out evaluation text separate from training text:
+## Data policy
 
-```bash
-python evaluate.py --checkpoint artifacts/cluster_ai.pt --text-file /path/to/held_out.txt
-```
+Only original project-authored examples or contributions with explicit rights and permission may enter the native dataset. Do not use scraped content, third-party datasets, private chats, personal data, secrets, or credentials. Keep evaluation examples separate from training.
 
-Perplexity depends on tokenizer and dataset; compare runs only when evaluation text and tokenization are identical.
+The current 30-example seed is a bootstrap set, not enough to train a useful general assistant. The UTF-8 byte tokenizer can encode many scripts, but that is not evidence of language understanding.
