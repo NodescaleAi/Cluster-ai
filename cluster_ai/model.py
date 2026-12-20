@@ -88,9 +88,27 @@ class ClusterLanguageModel(nn.Module):
     def forward(
         self, idx: torch.Tensor, targets: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        if not isinstance(idx, torch.Tensor) or idx.ndim != 2:
+            raise ValueError("idx must be a two-dimensional token tensor.")
+        if idx.dtype != torch.long:
+            raise ValueError("idx must use torch.long token IDs.")
+        if idx.size(0) < 1 or idx.size(1) < 1:
+            raise ValueError("idx must contain at least one sequence and one token.")
+        if torch.any(idx < 0) or torch.any(idx >= self.token_embedding.num_embeddings):
+            raise ValueError("idx contains token IDs outside the model vocabulary.")
         _, seq_len = idx.shape
         if seq_len > self.block_size:
             raise ValueError(f"Sequence length {seq_len} exceeds block_size {self.block_size}.")
+        if targets is not None:
+            if not isinstance(targets, torch.Tensor) or targets.shape != idx.shape:
+                raise ValueError("targets must be a tensor with the same shape as idx.")
+            if targets.dtype != torch.long:
+                raise ValueError("targets must use torch.long token IDs.")
+            valid_targets = targets != -100
+            if torch.any(targets[valid_targets] < 0) or torch.any(
+                targets[valid_targets] >= self.token_embedding.num_embeddings
+            ):
+                raise ValueError("targets contain token IDs outside the model vocabulary.")
         positions = torch.arange(seq_len, device=idx.device)
         x = self.token_embedding(idx) + self.position_embedding(positions)
         logits = self.lm_head(self.final_norm(self.blocks(x)))
