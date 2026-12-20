@@ -3,8 +3,10 @@ TERMUX_PKG_DESCRIPTION="Native Cluster AI command-line runtime"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_MAINTAINER="NodescaleAi"
 TERMUX_PKG_VERSION=0.1.0
-TERMUX_PKG_SRCURL=https://github.com/NodescaleAi/Cluster-ai/archive/refs/heads/main.tar.gz
-TERMUX_PKG_SHA256=SKIP
+TERMUX_PKG_SRCURL=git+https://github.com/NodescaleAi/Cluster-ai.git
+TERMUX_PKG_GIT_COMMIT=8d906fe892ca54da2d998635db2fcc8f5e40205a
+TERMUX_PKG_GIT_COMMIT_DATE=2026.12.20
+TERMUX_PKG_DEPENDS="python, python-torch"
 TERMUX_PKG_BUILD_IN_SRC=true
 
 termux_step_make_install() {
