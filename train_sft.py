@@ -18,6 +18,7 @@ import torch.nn.functional as F
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
+from cluster_ai.training import clip_gradients
 
 
 def encode_record(record: dict, tokenizer: ByteTokenizer) -> tuple[list[int], list[bool]]:
@@ -172,7 +173,7 @@ def run_training(args) -> dict:
                 raise RuntimeError("Non-finite supervised training loss.")
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+            clip_gradients(model.parameters(), grad_clip)
             optimizer.step()
             final_train_loss = float(loss.item())
 
