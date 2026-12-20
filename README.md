@@ -116,11 +116,13 @@ The model is intended to emit `### End:` when its answer is complete. It should 
 python chat.py
 ```
 
-The generation limit is only a safety ceiling, not a user-selected answer length:
+The generation limit is only a safety ceiling, not a user-selected answer length. You can force CPU inference on a low-resource machine:
 
 ```bash
-python chat.py --max-new-tokens 512
+python chat.py --max-new-tokens 512 --cpu
 ```
+
+The chat runner loads the selected checkpoint and samples new tokens from its model weights; it has no hardcoded response dictionary. It stops on the learned assistant end marker and also guards against accidentally continuing into a new user/system turn. A pretraining-only checkpoint can produce text but is not expected to give coherent assistant answers. The runner prints the checkpoint's training stage so this limitation is visible.
 
 ## Conversation dataset and admission gate (v0.13)
 
