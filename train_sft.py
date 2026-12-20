@@ -115,30 +115,64 @@ def ensure_disjoint_splits(train_records: list[dict], validation_records: list[d
 
 
 def batch_from_windows(windows, indices, device):
-    x = torch.tensor([windows[i][0] for i in indices], dtype=torch.long, device=device)
-    y = torch.tensor([windows[i][1] for i in indices], dtype=torch.long, device=device)
+    """Build a non-empty, shape-consistent batch from validated SFT windows."""
+    if not isinstance(windows, (list, tuple)) or not windows:
+        raise ValueError("windows must be a non-empty sequence.")
+    if not isinstance(indices, (list, tuple)) or not indices:
+        raise ValueError("batch indices must be a non-empty sequence.")
+    selected = []
+    expected_size = None
+    for index in indices:
+        if type(index) is not int or index < 0 or index >= len(windows):
+            raise ValueError("batch index is outside the available windows.")
+        window = windows[index]
+        if not isinstance(window, (list, tuple)) or len(window) != 3:
+            raise ValueError("each SFT window must contain inputs, labels, and a record index.")
+        inputs, labels, record_index = window
+        if not isinstance(inputs, (list, tuple)) or not isinstance(labels, (list, tuple)):
+            raise ValueError("SFT window inputs and labels must be sequences.")
+        if not inputs or len(inputs) != len(labels):
+            raise ValueError("SFT window inputs and labels must have the same non-zero length.")
+        if expected_size is None:
+            expected_size = len(inputs)
+        if len(inputs) != expected_size:
+            raise ValueError("all SFT windows in a batch must have the same sequence length.")
+        if any(type(token) is not int or token < 0 or token >= 256 for token in inputs):
+            raise ValueError("SFT input contains an invalid byte-token ID.")
+        if any(type(token) is not int or (token != -100 and not 0 <= token < 256) for token in labels):
+            raise ValueError("SFT labels contain an invalid byte-token ID.")
+        if not any(token != -100 for token in labels):
+            raise ValueError("SFT window contains no assistant target tokens.")
+        selected.append((inputs, labels))
+    x = torch.tensor([item[0] for item in selected], dtype=torch.long, device=device)
+    y = torch.tensor([item[1] for item in selected], dtype=torch.long, device=device)
     return x, y
 
 
 @torch.no_grad()
 def evaluate(model, windows, batch_size: int, device) -> tuple[float, int]:
+    if type(batch_size) is not int or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer.")
+    was_training = model.training
     model.eval()
     total_loss = 0.0
     total_targets = 0
-    for start in range(0, len(windows), batch_size):
-        indices = list(range(start, min(start + batch_size, len(windows))))
-        x, y = batch_from_windows(windows, indices, device)
-        logits, _ = model(x)
-        count = int((y != -100).sum().item())
-        if count == 0:
-            continue
-        loss_sum = F.cross_entropy(
-            logits.reshape(-1, logits.size(-1)), y.reshape(-1),
-            ignore_index=-100, reduction="sum",
-        )
-        total_loss += float(loss_sum.item())
-        total_targets += count
-    model.train()
+    try:
+        for start in range(0, len(windows), batch_size):
+            indices = list(range(start, min(start + batch_size, len(windows))))
+            x, y = batch_from_windows(windows, indices, device)
+            logits, _ = model(x)
+            count = int((y != -100).sum().item())
+            if count == 0:
+                continue
+            loss_sum = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)), y.reshape(-1),
+                ignore_index=-100, reduction="sum",
+            )
+            total_loss += float(loss_sum.item())
+            total_targets += count
+    finally:
+        model.train(was_training)
     if total_targets == 0:
         raise ValueError("Validation split contains no assistant target tokens.")
     return total_loss / total_targets, total_targets
