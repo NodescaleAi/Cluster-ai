@@ -177,3 +177,18 @@ python audit_evaluation_leakage.py \
 ```
 
 The check requires approved records in both inputs and rejects exact normalized overlap between any training message and a benchmark prompt/reference answer. A passing report only rules out this narrow form of exact-text contamination. It cannot detect paraphrases, semantic leakage, facts shared between sets, or data contamination in earlier checkpoints. Keep held-out examples private from training authors and review their provenance independently. Do not create or approve evaluation examples automatically; write original questions and reference answers, document rights, and complete human review first.
+
+
+### Milestone 10 — language and writing-system diagnostics
+
+Audit observed Unicode writing systems for each declared language in the native JSONL dataset:
+
+\`\`\`bash
+python audit_language_scripts.py \
+  --input data/native/cluster_native_v1.jsonl \
+  --output artifacts/language_script_audit.json
+\`\`\`
+
+The report separates language-tag counts from observed letter/script counts. It flags Hindi records with no Devanagari letters so romanized Hindi can be reviewed separately, and checks obvious annotation/script mismatches in English and Hinglish. It does not automatically rewrite tags or reject romanized Hindi. Add original Devanagari examples only through the contribution and human-review workflow.
+
+This is a data-quality diagnostic, not a language detector or model benchmark. Unicode coverage does not establish multilingual understanding, fluency, factual accuracy, or translation quality.
