@@ -359,3 +359,16 @@ The comparison tool refuses to compare reports if the evaluation-file SHA-256, t
 A lower next-token loss is only a narrow language-model metric. It does not prove better chat responses, factual accuracy, safety, helpfulness, or multilingual competence. Hashes identify exact bytes; they do not prove that the held-out data is independent, representative, or rights-cleared. Keep the final benchmark blind and out of training.
 
 This milestone adds comparison tooling and automated tests only. It does not train checkpoints or change any native dataset review status.
+
+
+### Milestone 27 — checkpoint integrity and safe lifecycle
+
+Training checkpoints now carry a versioned metadata block containing stable SHA-256 digests of the model configuration and tokenizer configuration. The shared checkpoint loader validates those digests before inspection or evaluation; legacy checkpoints without the metadata remain readable for compatibility.
+
+Checkpoint writes use a temporary file in the destination directory followed by an atomic replacement, so an interrupted write is less likely to leave a partially written checkpoint. Training refuses to overwrite existing `cluster_ai.pt` or `cluster_ai_best.pt` files by default. To intentionally replace them, first back up any checkpoint you need, then pass:
+
+```bash
+python train.py --config configs/native_cpu.json --overwrite-checkpoints
+```
+
+The native training launcher does not enable overwrite automatically. This milestone adds persistence safeguards and tests only; it does not train the model, validate model quality, approve dataset records, or change the pending status of the native seed data. A metadata hash detects accidental mismatch; it does not prove who created a checkpoint or whether its training data was appropriate.
