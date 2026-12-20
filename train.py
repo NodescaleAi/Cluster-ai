@@ -19,6 +19,7 @@ from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training_config import validate_training_config
 from cluster_ai.training import clip_gradients
+from cluster_ai.schedule import cosine_warmup_learning_rate
 
 
 def load_config(path: str) -> dict:
@@ -157,13 +158,6 @@ def main() -> None:
     min_lr_ratio = float(config.get("min_lr_ratio", 0.1))
     base_lr = float(config["learning_rate"])
 
-    def learning_rate_at(step: int) -> float:
-        if warmup_steps and step < warmup_steps:
-            return base_lr * (step + 1) / warmup_steps
-        decay_steps = max(1, max_steps - warmup_steps)
-        progress = min(1.0, max(0.0, (step - warmup_steps) / decay_steps))
-        cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
-        return base_lr * (min_lr_ratio + (1.0 - min_lr_ratio) * cosine)
 
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -262,7 +256,10 @@ def main() -> None:
             writer.writeheader()
 
         for step in range(start_step, max_steps):
-            current_lr = learning_rate_at(step)
+            current_lr = cosine_warmup_learning_rate(
+                step, total_steps=max_steps, base_learning_rate=base_lr,
+                warmup_steps=warmup_steps, min_lr_ratio=min_lr_ratio,
+            )
             for group in optimizer.param_groups:
                 group["lr"] = current_lr
 
