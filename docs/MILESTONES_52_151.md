@@ -22,9 +22,9 @@
 
 | # | Milestone | Completion evidence |
 |---:|---|---|
-| 62 | Dataset schema versioning | Versioned schema and migration tests for native records. |
-| 63 | Stable record identifiers | Collision and duplicate-ID checks across imported contributions. |
-| 64 | Import idempotency | Repeated import does not duplicate records. |
+| 62 | Dataset schema versioning | **Implemented:** explicit root schema v1, lossless legacy annotation migration, unknown-version rejection, and focused tests. |
+| 63 | Stable record identifiers | **Implemented:** importer maps IDs to content hashes and rejects conflicting ID reuse and duplicate content across slots. |
+| 64 | Import idempotency | **Implemented:** importing the same slot and exact content again is a no-op; changed content under an existing ID is rejected. |
 | 65 | Source attribution validation | Every record has traceable origin and contribution metadata. |
 | 66 | Transformation provenance | Prepared examples record deterministic transformation version. |
 | 67 | Split leakage audit | Near-duplicate and conversation-level leakage diagnostics. |
