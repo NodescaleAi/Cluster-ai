@@ -30,6 +30,33 @@ def approved_record(index):
 
 
 class SFTTrainingTests(unittest.TestCase):
+    def test_sft_config_accepts_valid_settings(self):
+        config = {
+            "batch_size": 4, "max_steps": 20, "eval_interval": 5,
+            "learning_rate": 1e-4, "weight_decay": 0.01, "grad_clip": 1.0,
+        }
+        self.assertIs(validate_sft_config(config), config)
+
+    def test_sft_config_rejects_invalid_values(self):
+        base = {
+            "batch_size": 4, "max_steps": 20, "eval_interval": 5,
+            "learning_rate": 1e-4, "weight_decay": 0.01, "grad_clip": 1.0,
+        }
+        for field, value in (
+            ("batch_size", 0), ("max_steps", True), ("eval_interval", -1),
+            ("learning_rate", float("nan")), ("learning_rate", 0),
+            ("weight_decay", -0.1), ("grad_clip", float("inf")),
+        ):
+            candidate = dict(base)
+            candidate[field] = value
+            with self.subTest(field=field, value=value):
+                with self.assertRaises(ValueError):
+                    validate_sft_config(candidate)
+
+    def test_sft_config_requires_object(self):
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            validate_sft_config([])
+
     def test_rejects_same_conversation_in_train_and_validation(self):
         record = approved_record(1)
         with self.assertRaisesRegex(ValueError, "conversation-level leakage"):
