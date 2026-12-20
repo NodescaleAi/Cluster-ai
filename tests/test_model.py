@@ -109,6 +109,26 @@ class ModelTests(unittest.TestCase):
         generated = self.model.generate(prompt, max_new_tokens=2, top_k=8)
         self.assertEqual(tuple(generated.shape), (1, 5))
 
+    def test_generation_rejects_invalid_prompt_and_non_finite_options(self):
+        with self.assertRaisesRegex(ValueError, "torch.long"):
+            self.model.generate(torch.zeros((1, 2), dtype=torch.int32), 1)
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            self.model.generate(torch.full((1, 2), 256, dtype=torch.long), 1)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            self.model.generate(torch.zeros((1, 2), dtype=torch.long), 1, temperature=float("nan"))
+        with self.assertRaisesRegex(ValueError, "top_k"):
+            self.model.generate(torch.zeros((1, 2), dtype=torch.long), 1, top_k=1.5)
+        with self.assertRaisesRegex(ValueError, "token IDs"):
+            self.model.generate(torch.zeros((1, 2), dtype=torch.long), 1, stop_sequences=[[256]])
+
+    def test_stop_sequence_checks_each_batch_member(self):
+        self.model.eval()
+        prompt = torch.tensor([[1, 2], [3, 4]], dtype=torch.long)
+        torch.manual_seed(1)
+        generated = self.model.generate(prompt, 1, stop_sequences=[[3, 4, 5]], top_k=1)
+        self.assertEqual(generated.size(0), 2)
+        self.assertEqual(generated.size(1), 3)
+
     def test_generation_rejects_invalid_sampling_options(self):
         prompt = torch.zeros((1, 3), dtype=torch.long)
         with self.assertRaises(ValueError):
