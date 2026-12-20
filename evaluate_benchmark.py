@@ -6,6 +6,7 @@ each generated answer against its rubric and reference answer.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -67,6 +68,7 @@ def run_evaluation(args) -> dict:
     model.to(device).eval()
 
     results = []
+    answer_key = []
     for index, record in enumerate(records):
         # Each prompt gets a stable independent RNG stream for repeatable comparisons.
         torch.manual_seed(args.seed + index)
@@ -80,17 +82,19 @@ def run_evaluation(args) -> dict:
             "prompt": record["prompt"],
             "generated_answer": answer,
             "generation_diagnostics": diagnostics,
-            "reference_answer": record["reference_answer"],
             "rubric": record["rubric"],
             "source": record["source"],
             "review_status": "pending_human_model_output_review",
         })
+        answer_key.append({"id": record["id"], "reference_answer": record["reference_answer"], "source": record["source"]})
         print(f"Evaluated {index + 1}/{len(records)}: {record['id']} ({record['language']})")
 
     report = {
         "status": "generated_for_human_review",
         "checkpoint": str(args.checkpoint),
         "benchmark": str(args.benchmark),
+        "checkpoint_sha256": hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
+        "benchmark_sha256": hashlib.sha256(args.benchmark.read_bytes()).hexdigest(),
         "checkpoint_stage": checkpoint.get("sft", {}).get("stage", "pretraining_or_unknown"),
         "records": len(results),
         "languages": summary["languages"],
@@ -109,7 +113,11 @@ def run_evaluation(args) -> dict:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return {key: value for key, value in report.items() if key != "results"} | {"output": str(args.output)}
+    key_path = args.answer_key_output or args.output.with_name(args.output.stem + "_answer_key.json")
+    key_report = {"status": "restricted_answer_key", "benchmark_sha256": report["benchmark_sha256"], "records": answer_key, "notice": "Keep restricted until blind review is complete."}
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    key_path.write_text(json.dumps(key_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {key: value for key, value in report.items() if key != "results"} | {"output": str(args.output), "answer_key_output": str(key_path)}
 
 
 def main() -> None:
@@ -117,6 +125,7 @@ def main() -> None:
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--benchmark", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("artifacts/benchmark_review.json"))
+    parser.add_argument("--answer-key-output", type=Path, default=None)
     parser.add_argument("--max-new-tokens", type=int, default=96)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
