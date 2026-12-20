@@ -12,7 +12,7 @@ def record(index, status="approved"):
             "dataset_id": "cluster-native-v1",
             "example_id": f"native-{index}",
             "source": "Original seed conversation authored specifically for the Cluster AI project",
-            "license": "Project-authored; redistribution pending",
+            "license": "Project-owned original content; internal model training permitted",
             "permission_basis": "created_by_contributor",
             "review_status": status,
             "language": "en",
