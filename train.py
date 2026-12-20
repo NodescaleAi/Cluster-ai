@@ -17,6 +17,7 @@ from cluster_ai.checkpointing import (
 )
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
+from cluster_ai.training_config import validate_training_config
 
 
 def load_config(path: str) -> dict:
@@ -57,7 +58,7 @@ def main() -> None:
     parser.add_argument("--overwrite-checkpoints", action="store_true", help="Explicitly replace existing final/best checkpoint files.")
     parser.add_argument("--resume", type=Path, default=None, help="Resume from a compatible training-resume checkpoint.")
     args = parser.parse_args()
-    config = load_config(args.config)
+    config = validate_training_config(load_config(args.config))
 
     seed = int(config["seed"])
     random.seed(seed)
