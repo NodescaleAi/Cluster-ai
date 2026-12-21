@@ -1,7 +1,7 @@
 name: Native-only Cluster AI training
 
 on:
-  # Run the gated 100-step experiment when this workflow definition is deliberately updated.
+  # Run the gated experiment when this workflow definition is deliberately updated.
   push:
     paths:
       - ".github/workflows/native-training.yml"
@@ -59,6 +59,13 @@ jobs:
             --config configs/native_cpu.json \
             --max-steps "$STEPS"
 
+      - name: Load checkpoint and generate language diagnostics
+        run: |
+          python inspect_checkpoint.py \
+            --checkpoint artifacts/native_pretrain/cluster_ai.pt \
+            --max-new-tokens 24 \
+            --output artifacts/native_pretrain/checkpoint_report.json
+
       - name: Upload native training artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -71,3 +78,4 @@ jobs:
             artifacts/native_pretrain/cluster_ai.pt
             artifacts/native_pretrain/cluster_ai_best.pt
             artifacts/native_pretrain/metrics.csv
+            artifacts/native_pretrain/checkpoint_report.json
