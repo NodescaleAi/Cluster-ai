@@ -73,6 +73,11 @@ jobs:
           python audit_native_coverage.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_coverage.json
           python review_native_dataset.py export --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_review_sheet.csv
           python -m scripts.verify_native_review_pack --input data/native/cluster_native_v3_dialogue_candidates.jsonl --sheet artifacts/native_v3_review_sheet.csv
+      - name: Audit AI preliminary screening metadata without granting approvals
+        run: |
+          python -m unittest discover -s tests -p 'test_audit_preliminary_screening.py' -v
+          python scripts/audit_preliminary_screening.py --input data/native/cluster_native_v2_candidates.jsonl --output artifacts/native_v2_preliminary_screening_audit.json
+          python scripts/audit_preliminary_screening.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_preliminary_screening_audit.json
       - name: Audit cross-dataset duplicates and corpus identity
         run: python audit_native_corpus.py --output artifacts/native_corpus_quality_audit.json
       - name: Upload review packs and readiness reports
@@ -90,6 +95,8 @@ jobs:
             artifacts/native_v3_review_sheet.csv
             artifacts/native_v3_audit.json
             artifacts/native_v3_coverage.json
+            artifacts/native_v2_preliminary_screening_audit.json
+            artifacts/native_v3_preliminary_screening_audit.json
             artifacts/native_corpus_quality_audit.json
           if-no-files-found: error
           retention-days: 14
