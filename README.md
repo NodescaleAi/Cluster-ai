@@ -114,6 +114,15 @@ The intended direction is deliberately simple and auditable:
 
 Byte-level encoding makes arbitrary UTF-8 text representable. It does **not** mean the model understands every language or script.
 
+## Animated project overview
+
+GitHub sanitizes many embedded CSS and script features inside README files, so the animated visual overview lives in the repository's documentation page instead of relying on unsupported README styling.
+
+- [Open the animated overview source](docs/index.html)
+- [View the CSS animation system](docs/styles.css)
+
+The page uses lightweight CSS-only motion, responsive layout, and a `prefers-reduced-motion` fallback. It is source-controlled here; it is not claimed to be publicly hosted unless GitHub Pages is configured for this repository.
+
 ## Repository map
 
 | Path | Purpose |
