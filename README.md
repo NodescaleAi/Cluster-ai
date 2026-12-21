@@ -82,7 +82,7 @@ The intended direction is deliberately simple and auditable:
 - [Native data and training](#native-data--training)
 - [Assistant SFT](#assistant-supervised-fine-tuning)
 - [Evaluation and reproducibility](#evaluation--reproducibility)
-- [Termux CLI](#termux-cli)
+- [Web chat](#web-chat)\n- [Termux CLI](#termux-cli)
 - [Data governance and security](#data-governance-and-security)
 - [Testing and CI](#testing-and-ci)
 - [Known limitations](#known-limitations)
