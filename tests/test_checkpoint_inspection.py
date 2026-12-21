@@ -10,7 +10,7 @@ from inspect_checkpoint import inspect_checkpoint
 
 
 class CheckpointInspectionTests(unittest.TestCase):
-    def test_loads_checkpoint_and_generates_language_samples(self):
+    def test_loads_checkpoint_and_generates_project_language_samples(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "model.pt"
             config = {
@@ -35,7 +35,7 @@ class CheckpointInspectionTests(unittest.TestCase):
             report = inspect_checkpoint(path, max_new_tokens=4)
             self.assertEqual(report["optimizer_steps_completed"], 10)
             self.assertEqual(report["parameter_count"], checkpoint["parameter_count"])
-            self.assertEqual(set(report["samples"]), {"ben", "urd"})
+            self.assertEqual(set(report["samples"]), {"en", "hi", "hinglish"})
             self.assertTrue(report["samples_are_diagnostic_only"])
 
     def test_rejects_non_finite_validation_loss(self):
