@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import torch
@@ -27,7 +28,7 @@ class ModelDiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(report["parameter_tensors"]), len(list(model.parameters())))
         for item in report["parameter_tensors"]:
             self.assertTrue(item["finite"])
-            self.assertEqual(item["numel"], sum(item["shape"]))
+            self.assertEqual(item["numel"], math.prod(item["shape"]))
             self.assertTrue(torch.isfinite(torch.tensor([
                 item["mean"], item["std"], item["min"], item["max"]
             ])).all())
