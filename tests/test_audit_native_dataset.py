@@ -133,5 +133,29 @@ class NativeAuditTests(unittest.TestCase):
         self.assertFalse(report["passed"])
         self.assertTrue(any("mixes multiple dataset_id" in error for error in report["errors"]))
 
+
+    def test_accepts_v3_multi_turn_dialogue_candidates_as_pending_only(self):
+        row = item(41)
+        row["metadata"]["dataset_id"] = "cluster-native-v3-dialogue-candidates"
+        row["metadata"]["source"] = (
+            "AI-generated original multi-turn dialogue draft created specifically for the Cluster AI project; "
+            "requires project-owner review"
+        )
+        row["metadata"]["author"] = "AI-generated draft; not human-authored"
+        row["metadata"]["license"] = (
+            "No training or redistribution authorization asserted; project-owner decision required"
+        )
+        row["metadata"]["permission_basis"] = "ai_generated_original_draft"
+        row["messages"] = [
+            {"role": "user", "content": "What is a unit test?"},
+            {"role": "assistant", "content": "A unit test checks a small piece of code."},
+            {"role": "user", "content": "Why use one?"},
+            {"role": "assistant", "content": "It helps catch regressions early."},
+        ]
+        report = audit_file(self.write([row]))
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_ready"])
+        self.assertEqual(report["dataset_id"], "cluster-native-v3-dialogue-candidates")
+
 if __name__ == "__main__":
     unittest.main()
