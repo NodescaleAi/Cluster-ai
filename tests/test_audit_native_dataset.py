@@ -125,6 +125,21 @@ class NativeAuditTests(unittest.TestCase):
         self.assertFalse(report["training_ready"])
         self.assertEqual(report["dataset_id"], "cluster-native-v2-candidates")
 
+
+    def test_approved_ai_generated_candidate_requires_rights_evidence(self):
+        row = item(55, status="approved")
+        row["metadata"]["dataset_id"] = "cluster-native-v2-candidates"
+        row["metadata"]["source"] = (
+            "AI-generated original draft created specifically for the Cluster AI project; "
+            "requires project-owner review"
+        )
+        row["metadata"]["author"] = "AI-generated draft; not human-authored"
+        row["metadata"]["permission_basis"] = "ai_generated_original_draft"
+        row["metadata"]["license"] = "Human-declared permission; evidence recorded"
+        report = audit_file(self.write([row]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("AI-generated candidate approval requires documented rights basis" in error for error in report["errors"]))
+
     def test_rejects_mixed_native_dataset_ids(self):
         first = item(31)
         second = item(32)
