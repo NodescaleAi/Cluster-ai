@@ -25,6 +25,16 @@
 
 ---
 
+## License and copyright
+
+The **Cluster AI software source code authored and controlled by NodeScaleAI** is licensed under the **GNU Affero General Public License, version 3 only (AGPL-3.0-only)**. See the full [LICENSE](LICENSE) text and [COPYRIGHT](COPYRIGHT) notice.
+
+Copyright (C) 2026 NodeScaleAI. This notice applies only to project-owned material for which NodeScaleAI holds the relevant rights. Third-party components and independently contributed material retain their respective copyright and license terms; see their notices.
+
+**Dataset and model-artifact scope:** the native seed dataset is not relicensed by this software license. Its existing authorization remains limited to internal Cluster AI training; redistribution and public release are not authorized. Do not assume model weights, datasets, generated outputs, trademarks, or external dependencies are covered by this software license unless a separate notice says so.
+
+AGPL-3.0 is a strong copyleft license: when you distribute a covered modified version, or operate a modified version for users over a network, the license includes source-code availability obligations. Review the full license before reuse.
+
 ## Overview
 
 **Cluster AI** is an independent language-model engineering and research project by **NodeScaleAI**. The project is developing a decoder-only Transformer that starts with randomly initialized parameters and learns from project-controlled data.
