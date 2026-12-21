@@ -1,0 +1,41 @@
+const form=document.querySelector("#chat-form");
+const promptBox=document.querySelector("#prompt");
+const sendButton=document.querySelector("#send");
+const messagesEl=document.querySelector("#messages");
+const welcome=document.querySelector("#welcome");
+const connection=document.querySelector("#connection");
+const history=[];
+let busy=false;
+function addMessage(role,text){
+  welcome.classList.add("hidden");
+  const row=document.createElement("article");row.className="message "+role;
+  const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="assistant"?"C":"Y";
+  const body=document.createElement("div");body.className="message-body";
+  const name=document.createElement("div");name.className="message-name";name.textContent=role==="assistant"?"Cluster AI":"You";
+  const content=document.createElement("div");content.className="message-text";content.textContent=text;
+  body.append(name,content);row.append(avatar,body);messagesEl.append(row);row.scrollIntoView({behavior:"smooth",block:"end"});return content;
+}
+function setBusy(value){busy=value;sendButton.disabled=value;promptBox.disabled=value;}
+async function checkHealth(){
+  try{const response=await fetch("/api/health");if(!response.ok)throw new Error("offline");const data=await response.json();
+    connection.classList.add("online");connection.classList.remove("offline");connection.querySelector("span").textContent="Connected · "+data.device;
+  }catch{connection.classList.add("offline");connection.classList.remove("online");connection.querySelector("span").textContent="Model server offline";}
+}
+async function sendMessage(text){
+  const clean=text.trim();if(!clean||busy)return;
+  addMessage("user",clean);history.push({role:"user",content:clean});promptBox.value="";promptBox.style.height="auto";setBusy(true);
+  const typing=addMessage("assistant","Cluster AI is generating…");typing.classList.add("typing");
+  try{
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed");
+    typing.textContent=data.reply||"(The model returned an empty response.)";typing.classList.remove("typing");history.push({role:"assistant",content:data.reply||""});
+  }catch(error){typing.textContent="Could not generate a reply: "+error.message+". Check that the local Cluster AI server is running.";typing.classList.add("error");typing.classList.remove("typing");}
+  finally{setBusy(false);promptBox.focus();}
+}
+form.addEventListener("submit",event=>{event.preventDefault();sendMessage(promptBox.value);});
+promptBox.addEventListener("input",()=>{promptBox.style.height="auto";promptBox.style.height=Math.min(promptBox.scrollHeight,140)+"px";});
+promptBox.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit();}});
+document.querySelectorAll(".suggestion").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
+document.querySelector("#new-chat").addEventListener("click",()=>{history.length=0;messagesEl.replaceChildren();welcome.classList.remove("hidden");document.querySelector("#sidebar").classList.remove("open");});
+document.querySelector("#mobile-menu").addEventListener("click",()=>document.querySelector("#sidebar").classList.toggle("open"));
+checkHealth();
