@@ -54,6 +54,12 @@ class NativeReviewTests(unittest.TestCase):
             "reviewer_alias": "project-owner",
             "reviewed_at_utc": "2026-12-21T10:00:00Z",
             "decision_reason": "Reviewed content and confirmed the required checks and rights basis.",
+            "rights_independently_verified": "yes",
+            "rights_basis": "written_permission",
+            "rights_evidence_ref": "permission-record-001",
+            "rights_scope": "internal_training_only",
+            "rights_reviewer_alias": "responsible-adult-reviewer",
+            "rights_reviewed_at_utc": "2026-12-21T10:00:00Z",
         })
 
     def test_export_contains_all_records_and_blank_decisions(self):
@@ -93,6 +99,49 @@ class NativeReviewTests(unittest.TestCase):
         self._write_rows(sheet, rows)
         with self.assertRaisesRegex(ValueError, "rights_confirmed"):
             apply_review_sheet(self.source, sheet, self.root / "out.jsonl")
+
+
+    def test_ai_generated_candidate_requires_documented_rights_evidence(self):
+        rows = [record("cnv2-001"), record("cnv2-002")]
+        for row in rows:
+            row["metadata"].update({
+                "dataset_id": "cluster-native-v2-candidates",
+                "permission_basis": "ai_generated_original_draft",
+                "license": "No training authorization asserted; decision required",
+            })
+        self.source.write_text("\\n".join(json.dumps(x) for x in rows) + "\\n", encoding="utf-8")
+        sheet = self.root / "review.csv"
+        export_review_sheet(self.source, sheet)
+        reviewed = self._load_rows(sheet)
+        for row in reviewed:
+            self._complete_approval(row)
+        reviewed[0]["rights_evidence_ref"] = ""
+        self._write_rows(sheet, reviewed)
+        with self.assertRaisesRegex(ValueError, "rights_evidence_ref"):
+            apply_review_sheet(self.source, sheet, self.root / "reviewed.jsonl")
+
+    def test_ai_generated_candidate_records_human_rights_declaration(self):
+        rows = [record("cnv2-001"), record("cnv2-002")]
+        for row in rows:
+            row["metadata"].update({
+                "dataset_id": "cluster-native-v2-candidates",
+                "permission_basis": "ai_generated_original_draft",
+                "license": "No training authorization asserted; decision required",
+            })
+        self.source.write_text("\\n".join(json.dumps(x) for x in rows) + "\\n", encoding="utf-8")
+        sheet = self.root / "review.csv"
+        export_review_sheet(self.source, sheet)
+        reviewed = self._load_rows(sheet)
+        for row in reviewed:
+            self._complete_approval(row)
+        self._write_rows(sheet, reviewed)
+        output = self.root / "reviewed.jsonl"
+        self.assertEqual(apply_review_sheet(self.source, sheet, output), 2)
+        result = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+        rights = result[0]["metadata"]["rights_review"]
+        self.assertEqual(rights["status"], "cleared_by_human_declaration")
+        self.assertEqual(rights["evidence_reference"], "permission-record-001")
+        self.assertIn("Human-declared training permission basis", result[0]["metadata"]["license"])
 
     def test_missing_review_row_is_rejected(self):
         sheet = self.root / "review.csv"
