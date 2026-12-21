@@ -32,7 +32,7 @@ python review_native_dataset.py export \
   --output artifacts/native_v2_review_sheet.csv
 ```
 
-Complete one row per example. Approval requires explicit checks for topic tags, correctness, privacy, safety, language quality, and rights, plus a non-identifying reviewer alias, UTC timestamp, and reason. A rights checkbox records a reviewer declaration; it is not independent legal verification.
+Complete one row per example. Approval requires explicit checks for topic tags, correctness, privacy, safety, language quality, and rights, plus a non-identifying reviewer alias, UTC timestamp, and reason. For AI-generated candidates, approval additionally requires `rights_independently_verified=yes`, a documented non-AI rights basis, an evidence reference, permitted-use scope, a rights reviewer alias, and a UTC review timestamp. The reviewer should be a responsible adult and consult qualified legal guidance where needed. Do not treat AI generation alone as proof of ownership or permission. The tool records a human declaration; it cannot verify the evidence or determine legal rights.
 
 Apply decisions to a separate output file:
 
@@ -43,7 +43,7 @@ python review_native_dataset.py apply \
   --output artifacts/cluster_native_v2_reviewed.jsonl
 ```
 
-Run the native audit and training preflight against that reviewed output. The audit must pass and every record must have a genuinely resolved rights basis before training.
+Run the native audit and training preflight against that reviewed output. The audit requires a structured rights-review declaration for approved AI-generated candidates. This is an evidence-tracking gate, not a legal opinion or independent verification. If no clear, documented basis exists for the intended training use, reject or keep the record pending; do not invent a license or mark it cleared.
 
 ## Cross-dataset quality audit
 Run the cross-dataset identity and duplicate audit before preparing a training corpus:
@@ -64,3 +64,11 @@ Export and review v3 independently as well; never reuse the v2 sheet for v3. Eac
 - Preserve provenance and language labels; never infer that a language is fluent merely from its label.
 - Do not add copied third-party text without a verified license that permits the intended training use.
 - A clean structural audit is not proof of factual accuracy, privacy, safety, consent, or legal rights.
+
+## Preliminary editorial screening (2026-12-21)
+
+The assistant performed a preliminary read-through of all 51 v2 and 30 v3 candidate records. They are educational, software, AI, science, communication, and digital-safety examples; no obvious personal secrets or dangerous procedural content were identified in this pass. This is not human approval, fact-check certification, or rights clearance. A wording issue in v2 record `cnv2-036` was corrected: HTTPS encrypts a connection but does not prove that a website is authentic or trustworthy. Human reviewers must still verify factual claims, language quality, privacy, safety, and topic labels record by record.
+
+## Rights gate for AI-generated drafts
+
+AI-generated origin is provenance, not a standalone permission basis. A record may only pass the technical rights gate after a human reviewer records a separate, documented basis that actually covers the intended use, such as an applicable license or written permission. The rights evidence reference should point to the relevant terms or permission record, and the permitted scope must explicitly cover the proposed training use. A filled field is still a human declaration; the repository tooling cannot interpret contracts, confirm the reviewer’s authority, or independently establish copyright status. Do not publish or redistribute candidate data based on this internal-training review.
