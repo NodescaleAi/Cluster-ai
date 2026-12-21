@@ -57,6 +57,24 @@ def _valid_review_audit(value: object) -> bool:
     return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
 
 
+def _valid_rights_review(value: object) -> bool:
+    if not isinstance(value, dict) or value.get("status") != "cleared_by_human_declaration":
+        return False
+    if value.get("basis") not in {
+        "created_by_contributor", "public_domain", "license_permits_training",
+        "written_permission", "explicit_informed_consent",
+    }:
+        return False
+    for key in ("evidence_reference", "permitted_scope", "reviewer_alias", "reviewed_at_utc"):
+        if not isinstance(value.get(key), str) or not value[key].strip():
+            return False
+    try:
+        parsed = datetime.fromisoformat(value["reviewed_at_utc"].replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
+
+
 def audit_file(path: Path) -> dict:
     errors = []
     seen = set()
@@ -122,6 +140,8 @@ def audit_file(path: Path) -> dict:
         status = str(metadata.get("review_status", "missing"))
         statuses[status] += 1
         if status == "approved":
+            if permission_basis == "ai_generated_original_draft" and not _valid_rights_review(metadata.get("rights_review")):
+                errors.append(f"line {line_number}: AI-generated candidate approval requires documented rights basis, evidence reference, permitted scope, reviewer, and UTC timestamp")
             if _has_unresolved_rights_decision(license_value):
                 errors.append(f"line {line_number}: approved record has an unresolved license/rights decision")
             checklist = metadata.get("review_checklist", {})
