@@ -108,5 +108,30 @@ class NativeAuditTests(unittest.TestCase):
         self.assertFalse(report["training_ready"])
 
 
+    def test_accepts_ai_generated_candidate_dataset_as_pending_only(self):
+        row = item(21)
+        row["metadata"]["dataset_id"] = "cluster-native-v2-candidates"
+        row["metadata"]["source"] = (
+            "AI-generated original draft created specifically for the Cluster AI project; "
+            "requires project-owner review"
+        )
+        row["metadata"]["author"] = "AI-generated draft; not human-authored"
+        row["metadata"]["license"] = (
+            "No training or redistribution authorization asserted; project-owner decision required"
+        )
+        row["metadata"]["permission_basis"] = "ai_generated_original_draft"
+        report = audit_file(self.write([row]))
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_ready"])
+        self.assertEqual(report["dataset_id"], "cluster-native-v2-candidates")
+
+    def test_rejects_mixed_native_dataset_ids(self):
+        first = item(31)
+        second = item(32)
+        second["metadata"]["dataset_id"] = "cluster-native-v2-candidates"
+        report = audit_file(self.write([first, second]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("mixes multiple dataset_id" in error for error in report["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
