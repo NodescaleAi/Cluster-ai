@@ -261,5 +261,51 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(int(with_penalty[0, -1]), 4)
 
 
+    def test_stop_sequence_crosses_prompt_generation_boundary(self):
+        from unittest.mock import patch
+
+        prompt = torch.tensor([[7, 8]], dtype=torch.long)
+        forced_logits = torch.full((1, 2, 256), -5.0)
+        forced_logits[0, -1, 9] = 5.0
+        with patch.object(self.model, "forward", return_value=(forced_logits, None)):
+            generated = self.model.generate(
+                prompt, 5, top_k=1, repetition_penalty=1.0,
+                stop_sequences=[[8, 9]],
+            )
+        self.assertEqual(generated.tolist(), [[7, 8, 9]])
+
+    def test_stop_sequence_spans_multiple_generated_tokens(self):
+        from unittest.mock import patch
+
+        prompt = torch.tensor([[1]], dtype=torch.long)
+        outputs = []
+        for token in (2, 3, 4):
+            logits = torch.full((1, 1, 256), -10.0)
+            logits[0, 0, token] = 10.0
+            outputs.append((logits, None))
+
+        with patch.object(self.model, "forward", side_effect=outputs):
+            generated = self.model.generate(
+                prompt, 8, top_k=1, repetition_penalty=1.0,
+                stop_sequences=[[2, 3, 4]],
+            )
+        self.assertEqual(generated.tolist(), [[1, 2, 3, 4]])
+
+    def test_generation_limit_is_respected_when_stop_is_absent(self):
+        prompt = torch.tensor([[5, 6]], dtype=torch.long)
+        generated = self.model.generate(
+            prompt, 3, top_k=1, repetition_penalty=1.0,
+            stop_sequences=[[255, 255]],
+        )
+        self.assertEqual(generated.size(1), prompt.size(1) + 3)
+
+    def test_zero_generation_limit_returns_prompt_unchanged(self):
+        prompt = torch.tensor([[5, 6]], dtype=torch.long)
+        generated = self.model.generate(
+            prompt, 0, stop_sequences=[[6, 0]],
+        )
+        self.assertTrue(torch.equal(generated, prompt))
+
+
 if __name__ == "__main__":
     unittest.main()
