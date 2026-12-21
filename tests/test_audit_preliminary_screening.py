@@ -26,7 +26,7 @@ class PreliminaryScreeningAuditTests(unittest.TestCase):
     def audit(self, records):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "data.jsonl"
-            path.write_text("".join(json.dumps(item) + "\\n" for item in records), encoding="utf-8")
+            path.write_text("".join(json.dumps(item) + "\n" for item in records), encoding="utf-8")
             return audit_file(path)
 
     def test_pending_human_and_rights_pass(self):
