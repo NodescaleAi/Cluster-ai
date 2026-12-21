@@ -1,44 +1,42 @@
-# Cluster Native Dataset v1
+# Cluster AI native datasets
 
-This folder contains the first 30 original seed conversations authored specifically for the Cluster AI project. The records cover basic AI, data, software engineering, evaluation, and assistant behavior in English, Hindi, and Hinglish.
+## v1 reviewed seed set
+- 30 original seed conversations: 15 English, 10 Hindi, 5 Hinglish.
+- The v1 set has project-owner accepted preliminary screening metadata for internal training only. This is not independent legal or factual verification.
+- Do not redistribute the v1 records or claim broad language capability from this small set.
 
-## Current state
+## v2 candidate expansion
+- `cluster_native_v2_candidates.jsonl`: 51 new original AI-generated draft conversations (25 English, 15 Hindi, 11 Hinglish).
+- Topics include AI fundamentals, software engineering, data science, math/science, communication, and digital safety.
+- Every v2 record is explicitly marked `pending_human_review`. The author field says AI-generated draft; it is not human-authored.
+- No training, redistribution, or public-release permission is asserted for v2. Project-owner rights decision and item-by-item review are required.
+- v2 is a candidate expansion, not a training-ready dataset. Do not bulk-approve it or merge it into the training corpus before review.
 
-- 30 records: 15 English, 10 Hindi, and 5 Hinglish.
-- Every record is marked `pending_human_review`.
-- Every record currently declares: `All rights reserved; redistribution license pending project-owner decision`.
-- No record is approved for training.
-- The metadata audit reports unresolved rights decisions separately from structural validation.
-
-## Review and rights gate
-
-A project maintainer must inspect every record and make an explicit rights/licensing decision before approval. Do not bulk-change review status. An approved record with a license field containing unresolved markers such as `pending`, `undecided`, or `decision required` fails the native dataset audit.
-
-Export a review sheet:
+## Review workflow
+Export a review sheet for the v2 candidate file:
 
 ```bash
 python review_native_dataset.py export \
-  --input data/native/cluster_native_v1.jsonl \
-  --output artifacts/native_review_sheet.csv
+  --input data/native/cluster_native_v2_candidates.jsonl \
+  --output artifacts/native_v2_review_sheet.csv
 ```
 
-The review sheet requires checks for topic tags, correctness, privacy, safety, language quality, and rights. The rights declaration in a CSV is still a human assertion; it is not legal verification. Resolve the license/rights metadata first and retain supporting evidence outside the public dataset where appropriate.
+Complete one row per example. Approval requires explicit checks for topic tags, correctness, privacy, safety, language quality, and rights, plus a non-identifying reviewer alias, UTC timestamp, and reason. A rights checkbox records a reviewer declaration; it is not independent legal verification.
 
-After decisions are made, apply the completed sheet to a **new** JSONL file, not over the source:
+Apply decisions to a separate output file:
 
 ```bash
 python review_native_dataset.py apply \
-  --input data/native/cluster_native_v1.jsonl \
-  --sheet artifacts/native_review_sheet.csv \
-  --output artifacts/cluster_native_v1_reviewed.jsonl
+  --input data/native/cluster_native_v2_candidates.jsonl \
+  --sheet artifacts/native_v2_review_sheet.csv \
+  --output artifacts/cluster_native_v2_reviewed.jsonl
 ```
 
-Run the audit and training preflight against that reviewed file before preparing any corpus. The strict validator and native training preflight must reject pending or unapproved records.
+Run the native audit and training preflight against that reviewed output. The audit must pass and every record must have a genuinely resolved rights basis before training.
 
-## Important limits
-
-- This is a small bootstrap set, not a large pretraining corpus.
-- The examples are original seed content, not copied from OpenAssistant, MOT, or another third-party dataset.
-- Three language labels do not imply language proficiency.
-- Do not use this set to claim broad factual knowledge or multilingual capability.
-- Expand with many more original, reviewed examples and keep validation examples separate before serious training.
+## Dataset quality rules
+- Keep validation and test examples separate from training examples.
+- Remove exact and near duplicates.
+- Preserve provenance and language labels; never infer that a language is fluent merely from its label.
+- Do not add copied third-party text without a verified license that permits the intended training use.
+- A clean structural audit is not proof of factual accuracy, privacy, safety, consent, or legal rights.
