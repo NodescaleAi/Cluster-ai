@@ -45,6 +45,19 @@ python review_native_dataset.py apply \
 
 Run the native audit and training preflight against that reviewed output. The audit must pass and every record must have a genuinely resolved rights basis before training.
 
+## Cross-dataset quality audit
+Run the cross-dataset identity and duplicate audit before preparing a training corpus:
+
+```bash
+python audit_native_corpus.py \\
+  --inputs data/native/cluster_native_v1.jsonl data/native/cluster_native_v2_candidates.jsonl data/native/cluster_native_v3_dialogue_candidates.jsonl \\
+  --output artifacts/native_corpus_quality_audit.json
+```
+
+Exact normalized conversation duplicates and repeated example IDs fail the audit. Near-duplicate pairs are reported for human review and do not automatically fail; the lexical similarity score can miss paraphrases or flag legitimate shared terminology. CI runs this audit across all three source files and uploads its report with the review packs.
+
+Export and review v3 independently as well; never reuse the v2 sheet for v3. Each dataset must have one completed decision per example, and unresolved rights metadata still blocks training even if a reviewer marks the checklist complete.
+
 ## Dataset quality rules
 - Keep validation and test examples separate from training examples.
 - Remove exact and near duplicates.
