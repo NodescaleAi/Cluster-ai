@@ -5,6 +5,9 @@ const messagesEl=document.querySelector("#messages");
 const welcome=document.querySelector("#welcome");
 const connection=document.querySelector("#connection");
 const history=[];
+const API_BASE=(window.CLUSTER_AI_API_BASE||"").replace(/\\/+$/,"");
+const STATIC_HOST=location.hostname.endsWith("github.io");
+const STATIC_ONLY=STATIC_HOST&&!API_BASE;
 let busy=false;
 function addMessage(role,text){
   welcome.classList.add("hidden");
@@ -17,16 +20,18 @@ function addMessage(role,text){
 }
 function setBusy(value){busy=value;sendButton.disabled=value;promptBox.disabled=value;}
 async function checkHealth(){
-  try{const response=await fetch("/api/health");if(!response.ok)throw new Error("offline");const data=await response.json();
+  if(STATIC_ONLY){connection.classList.add("offline");connection.querySelector("span").textContent="Website online · model backend not connected";return;}
+  try{const response=await fetch(`${API_BASE}/api/health`);if(!response.ok)throw new Error("offline");const data=await response.json();
     connection.classList.add("online");connection.classList.remove("offline");connection.querySelector("span").textContent="Connected · "+data.device;
   }catch{connection.classList.add("offline");connection.classList.remove("online");connection.querySelector("span").textContent="Model server offline";}
 }
 async function sendMessage(text){
   const clean=text.trim();if(!clean||busy)return;
+  if(STATIC_ONLY){addMessage("user",clean);addMessage("assistant","The Cluster AI website is live, but its Python model server is not connected yet. The GitHub Pages version hosts the interface only.");return;}
   addMessage("user",clean);history.push({role:"user",content:clean});promptBox.value="";promptBox.style.height="auto";setBusy(true);
   const typing=addMessage("assistant","Cluster AI is generating…");typing.classList.add("typing");
   try{
-    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
+    const response=await fetch(`${API_BASE}/api/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-8)})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed");
     typing.textContent=data.reply||"(The model returned an empty response.)";typing.classList.remove("typing");history.push({role:"assistant",content:data.reply||""});
   }catch(error){typing.textContent="Could not generate a reply: "+error.message+". Check that the local Cluster AI server is running.";typing.classList.add("error");typing.classList.remove("typing");}
