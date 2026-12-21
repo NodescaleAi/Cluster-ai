@@ -10,8 +10,14 @@ from torch.nn import functional as F
 class CausalSelfAttention(nn.Module):
     def __init__(self, n_embd: int, n_head: int, dropout: float):
         super().__init__()
+        if type(n_embd) is not int or n_embd < 1:
+            raise ValueError("n_embd must be a positive integer.")
+        if type(n_head) is not int or n_head < 1:
+            raise ValueError("n_head must be a positive integer.")
         if n_embd % n_head != 0:
             raise ValueError("n_embd must be divisible by n_head.")
+        if isinstance(dropout, bool) or not isinstance(dropout, (int, float)) or not math.isfinite(float(dropout)) or not 0.0 <= dropout <= 1.0:
+            raise ValueError("dropout must be a finite number between 0 and 1.")
         self.n_head = n_head
         self.head_dim = n_embd // n_head
         self.qkv = nn.Linear(n_embd, 3 * n_embd)
@@ -74,10 +80,12 @@ class ClusterLanguageModel(nn.Module):
         dropout: float = 0.1,
     ):
         super().__init__()
-        if vocab_size < 1 or block_size < 1 or n_layer < 1:
-            raise ValueError("vocab_size, block_size, and n_layer must be positive.")
+        if any(type(value) is not int or value < 1 for value in (vocab_size, block_size, n_embd, n_head, n_layer)):
+            raise ValueError("vocab_size, block_size, n_embd, n_head, and n_layer must be positive integers.")
         if n_embd % n_head != 0:
             raise ValueError("n_embd must be divisible by n_head.")
+        if isinstance(dropout, bool) or not isinstance(dropout, (int, float)) or not math.isfinite(float(dropout)) or not 0.0 <= dropout <= 1.0:
+            raise ValueError("dropout must be a finite number between 0 and 1.")
         self.block_size = block_size
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
         self.position_embedding = nn.Embedding(block_size, n_embd)
