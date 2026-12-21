@@ -174,6 +174,16 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
         }
         if decision_data["rights_review"] is not None:
             metadata["rights_review"] = decision_data["rights_review"]
+            if approved and decision_data["rights_review"].get("status") == "cleared_by_human_declaration":
+                metadata["permission_basis"] = decision_data["rights_review"]["basis"]
+                metadata["license"] = (
+                    "Human-declared training permission basis: "
+                    + decision_data["rights_review"]["basis"]
+                    + "; evidence reference: "
+                    + decision_data["rights_review"]["evidence_reference"]
+                    + "; permitted scope: "
+                    + decision_data["rights_review"]["permitted_scope"]
+                )
         metadata["review_audit"] = {
             "reviewer_alias": decision_data["reviewer_alias"],
             "reviewed_at_utc": decision_data["reviewed_at_utc"],
