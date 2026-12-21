@@ -11,7 +11,8 @@ FIELDS = [
     "example_id", "language", "conversation", "proposed_topics", "decision",
     "topic_tags_checked", "correctness_checked", "privacy_checked", "safety_checked",
     "language_checked", "rights_confirmed", "reviewer_alias", "reviewed_at_utc",
-    "decision_reason", "reviewer_notes",
+    "decision_reason", "reviewer_notes", "rights_basis", "rights_evidence_ref",
+    "rights_scope", "rights_reviewer_alias", "rights_reviewed_at_utc",
 ]
 YES = {"yes", "y", "true"}
 CHECKS = (
@@ -76,6 +77,11 @@ def export_review_sheet(source: Path, destination: Path) -> int:
                 "reviewed_at_utc": "",
                 "decision_reason": "",
                 "reviewer_notes": "",
+                "rights_basis": "",
+                "rights_evidence_ref": "",
+                "rights_scope": "",
+                "rights_reviewer_alias": "",
+                "rights_reviewed_at_utc": "",
             })
     return len(records)
 
@@ -113,12 +119,36 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
                     raise ValueError(
                         f"row {row_no}: cannot approve {example_id}; confirm: " + ", ".join(failed)
                     )
+            rights_review = None
+            metadata = by_id[example_id]["metadata"]
+            if metadata.get("permission_basis") == "ai_generated_original_draft":
+                if decision == "approve":
+                    rights_basis = row.get("rights_basis", "").strip()
+                    if rights_basis not in {"created_by_contributor", "public_domain", "license_permits_training", "written_permission", "explicit_informed_consent"}:
+                        raise ValueError(f"row {row_no}: rights_basis must identify a documented non-AI rights basis")
+                    evidence_ref = row.get("rights_evidence_ref", "").strip()
+                    scope = row.get("rights_scope", "").strip()
+                    rights_reviewer = row.get("rights_reviewer_alias", "").strip()
+                    if not evidence_ref or not scope or not rights_reviewer:
+                        raise ValueError(f"row {row_no}: AI-generated candidate approval requires rights_evidence_ref, rights_scope, and rights_reviewer_alias")
+                    rights_reviewed_at = _parse_utc_timestamp(row.get("rights_reviewed_at_utc", ""), row_no)
+                    rights_review = {
+                        "status": "evidence_recorded_pending_independent_verification",
+                        "basis": rights_basis,
+                        "evidence_reference": evidence_ref,
+                        "permitted_scope": scope,
+                        "reviewer_alias": rights_reviewer,
+                        "reviewed_at_utc": rights_reviewed_at,
+                    }
+                else:
+                    rights_review = {"status": "not_cleared", "basis": "", "evidence_reference": "", "permitted_scope": "", "reviewer_alias": "", "reviewed_at_utc": ""}
             decisions[example_id] = {
                 "decision": decision,
                 "reviewer_alias": reviewer_alias,
                 "reviewed_at_utc": reviewed_at_utc,
                 "decision_reason": decision_reason,
                 "reviewer_notes": row.get("reviewer_notes", "").strip(),
+                "rights_review": rights_review,
             }
 
     if set(decisions) != set(by_id):
@@ -139,6 +169,8 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
             "language_quality": approved,
             "rights": approved,
         }
+        if decision_data["rights_review"] is not None:
+            metadata["rights_review"] = decision_data["rights_review"]
         metadata["review_audit"] = {
             "reviewer_alias": decision_data["reviewer_alias"],
             "reviewed_at_utc": decision_data["reviewed_at_utc"],
