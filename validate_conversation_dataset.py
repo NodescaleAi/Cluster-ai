@@ -51,7 +51,7 @@ def validate_record(record: Any, *, require_approved: bool = True) -> tuple[list
         errors.append("metadata.license has an unresolved rights decision")
     if metadata.get("permission_basis") not in {
         "created_by_contributor", "public_domain", "license_permits_training",
-        "written_permission", "explicit_informed_consent"
+        "written_permission", "explicit_informed_consent", "ai_generated_original_draft"
     }:
         errors.append("metadata.permission_basis is not an accepted declared basis")
 
