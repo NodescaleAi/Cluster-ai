@@ -10,7 +10,7 @@ on:
       max_steps:
         description: "Maximum optimizer steps for this small CPU experiment"
         required: true
-        default: "100"
+        default: "500"
         type: string
 
 permissions:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Train from random initialization
         run: |
-          STEPS="${{ inputs.max_steps || '100' }}"
+          STEPS="${{ inputs.max_steps || '500' }}"
           python train.py \
             --config configs/native_cpu.json \
             --max-steps "$STEPS"
