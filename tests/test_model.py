@@ -170,5 +170,66 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(torch.equal(generated[:, :prompt.size(1)], prompt))
 
 
+    def test_attention_is_causal_for_every_batch_member(self):
+        self.model.eval()
+        tokens = torch.tensor(
+            [[11, 12, 13, 14, 15, 16, 17, 18], [21, 22, 23, 24, 25, 26, 27, 28]],
+            dtype=torch.long,
+        )
+        changed = tokens.clone()
+        changed[0, 4:] = torch.tensor([101, 102, 103, 104])
+        changed[1, 4:] = torch.tensor([111, 112, 113, 114])
+        with torch.no_grad():
+            original_logits, _ = self.model(tokens)
+            changed_logits, _ = self.model(changed)
+        self.assertTrue(torch.allclose(original_logits[:, :4], changed_logits[:, :4], atol=1e-6))
+
+    def test_attention_handles_single_token_and_multiple_batches(self):
+        from cluster_ai.model import CausalSelfAttention
+
+        attention = CausalSelfAttention(n_embd=16, n_head=4, dropout=0.0)
+        values = torch.randn(3, 1, 16, requires_grad=True)
+        output = attention(values)
+        self.assertEqual(tuple(output.shape), (3, 1, 16))
+        self.assertTrue(torch.isfinite(output).all())
+        output.sum().backward()
+        self.assertTrue(torch.isfinite(values.grad).all())
+
+    def test_forward_backward_remain_finite_for_supported_dropout_values(self):
+        for dropout in (0.0, 0.1, 0.5, 1.0):
+            with self.subTest(dropout=dropout):
+                model = ClusterLanguageModel(
+                    vocab_size=64, block_size=8, n_embd=16, n_head=4,
+                    n_layer=2, dropout=dropout,
+                )
+                tokens = torch.randint(0, 64, (2, 8))
+                _, loss = model(tokens, tokens)
+                self.assertTrue(torch.isfinite(loss))
+                loss.backward()
+                self.assertTrue(all(
+                    parameter.grad is None or torch.isfinite(parameter.grad).all()
+                    for parameter in model.parameters()
+                ))
+
+    def test_rejects_invalid_architecture_and_dropout(self):
+        base = dict(vocab_size=256, block_size=8, n_embd=16, n_head=4, n_layer=2)
+        for overrides in (
+            {"n_head": 0},
+            {"n_embd": 0},
+            {"n_layer": 0},
+            {"block_size": 0},
+            {"vocab_size": 0},
+            {"n_embd": 15},
+            {"dropout": -0.1},
+            {"dropout": 1.1},
+            {"dropout": float("nan")},
+            {"dropout": float("inf")},
+            {"dropout": True},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    ClusterLanguageModel(**(base | overrides))
+
+
 if __name__ == "__main__":
     unittest.main()
