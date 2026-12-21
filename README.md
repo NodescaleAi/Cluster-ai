@@ -13,6 +13,12 @@
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-Transformer-EE4C2C?logo=pytorch&logoColor=white"/>
   <img alt="Model" src="https://img.shields.io/badge/weights-random%20initialization-6f42c1"/>
 </p>
+<p align="center">
+  <a href="docs/index.html"><strong>✦ OPEN THE ANIMATED CLUSTER AI EXPERIENCE ✦</strong></a>
+</p>
+
+> **Note:** GitHub README rendering does not run repository CSS or JavaScript. The linked project page is the source-controlled CSS animation experience; README itself stays compatible with GitHub's renderer.
+
 
 <p align="center">
   <a href="#overview">Overview</a> ·
