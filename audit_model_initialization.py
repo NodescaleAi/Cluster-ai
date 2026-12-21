@@ -40,7 +40,7 @@ def main() -> None:
         "n_layer": args.n_layer,
         "dropout": args.dropout,
     }
-    rendered = json.dumps(report, indent=2, sort_keys=True) + "\\n"
+    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered, encoding="utf-8")
