@@ -10,6 +10,8 @@ from review_native_dataset import FIELDS, load_records
 REVIEW_FIELDS = (
     "decision", "topic_tags_checked", "correctness_checked", "privacy_checked",
     "safety_checked", "language_checked", "rights_confirmed", "reviewer_notes",
+    "rights_independently_verified", "rights_basis", "rights_evidence_ref",
+    "rights_scope", "rights_reviewer_alias", "rights_reviewed_at_utc",
 )
 
 
