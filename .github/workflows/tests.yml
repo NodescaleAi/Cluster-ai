@@ -61,14 +61,32 @@ jobs:
             --output artifacts/native_coverage_report.json
       - name: Verify exported review pack integrity
         run: python -m scripts.verify_native_review_pack --input data/native/cluster_native_v1.jsonl --sheet artifacts/native_review_sheet.csv
-      - name: Upload review pack and readiness reports
+      - name: Audit and export v2 candidate review pack (no approvals)
+        run: |
+          python audit_native_dataset.py --input data/native/cluster_native_v2_candidates.jsonl --output artifacts/native_v2_audit.json
+          python audit_native_coverage.py --input data/native/cluster_native_v2_candidates.jsonl --output artifacts/native_v2_coverage.json
+          python review_native_dataset.py export --input data/native/cluster_native_v2_candidates.jsonl --output artifacts/native_v2_review_sheet.csv
+          python -m scripts.verify_native_review_pack --input data/native/cluster_native_v2_candidates.jsonl --sheet artifacts/native_v2_review_sheet.csv
+      - name: Audit and export v3 dialogue review pack (no approvals)
+        run: |
+          python audit_native_dataset.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_audit.json
+          python audit_native_coverage.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_coverage.json
+          python review_native_dataset.py export --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_review_sheet.csv
+          python -m scripts.verify_native_review_pack --input data/native/cluster_native_v3_dialogue_candidates.jsonl --sheet artifacts/native_v3_review_sheet.csv
+      - name: Upload review packs and readiness reports
         uses: actions/upload-artifact@v4
         with:
-          name: cluster-ai-native-review-pack
+          name: cluster-ai-native-review-packs
           path: |
             artifacts/native_review_sheet.csv
             artifacts/native_dataset_audit.json
             artifacts/native_training_preflight.json
             artifacts/native_coverage_report.json
+            artifacts/native_v2_review_sheet.csv
+            artifacts/native_v2_audit.json
+            artifacts/native_v2_coverage.json
+            artifacts/native_v3_review_sheet.csv
+            artifacts/native_v3_audit.json
+            artifacts/native_v3_coverage.json
           if-no-files-found: error
           retention-days: 14
