@@ -325,5 +325,14 @@
       "rights": "project_owner_authorized_internal_training_only",
       "training_eligible": false
     }
-  ]
+  ],
+  "project_owner_acceptance": {
+    "decision": "accepted",
+    "reviewer_role": "project_owner",
+    "accepted_at_utc": "2026-12-21T11:07:05Z",
+    "scope": "Accepts the assistant-prepared preliminary screening findings for internal Cluster AI training only.",
+    "note": "The assistant performed the preliminary screening; the project owner accepted the report. This is not represented as an independent human-authored review or legal verification.",
+    "redistribution_authorized": false,
+    "public_release_authorized": false
+  }
 }
