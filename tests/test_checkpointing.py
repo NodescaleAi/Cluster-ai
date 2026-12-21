@@ -191,5 +191,41 @@ class CheckpointLifecycleTests(unittest.TestCase):
         self.assertIs(validate_checkpoint_payload(payload), payload)
 
 
+    def test_model_serialization_preserves_architecture_and_outputs(self):
+        from cluster_ai.model import ClusterLanguageModel
+
+        config = {
+            "vocab_size": 64, "block_size": 8, "n_embd": 16,
+            "n_head": 4, "n_layer": 2, "dropout": 0.0,
+        }
+        torch.manual_seed(1234)
+        original = ClusterLanguageModel(**config).eval()
+        tokens = torch.tensor([[1, 2, 3, 4]], dtype=torch.long)
+        with torch.no_grad():
+            expected, _ = original(tokens)
+
+        tokenizer = {"type": "utf8_byte", "vocab_size": 256}
+        payload = {
+            "model_state_dict": original.state_dict(),
+            "model_config": config,
+            "tokenizer": tokenizer,
+            "parameter_count": sum(p.numel() for p in original.parameters()),
+            "checkpoint_metadata": checkpoint_metadata(config, tokenizer),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "roundtrip.pt"
+            atomic_torch_save(payload, path)
+            loaded = load_checkpoint(path)
+        restored = ClusterLanguageModel(**loaded["model_config"]).eval()
+        restored.load_state_dict(loaded["model_state_dict"], strict=True)
+        with torch.no_grad():
+            actual, _ = restored(tokens)
+        self.assertTrue(torch.equal(expected, actual))
+        self.assertEqual(
+            sum(p.numel() for p in restored.parameters()),
+            loaded["parameter_count"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
