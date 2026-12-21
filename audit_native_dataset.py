@@ -64,6 +64,7 @@ def audit_file(path: Path) -> dict:
     licenses = Counter()
     permission_bases = Counter()
     unresolved_rights_records = 0
+    dataset_ids = set()
     total = 0
 
     for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -82,8 +83,11 @@ def audit_file(path: Path) -> dict:
         if not isinstance(metadata, dict):
             errors.append(f"line {line_number}: metadata must be an object")
             continue
-        if metadata.get("dataset_id") not in {NATIVE_DATASET_ID, "cluster-native-v2-candidates"}:
+        dataset_id = metadata.get("dataset_id")
+        if dataset_id not in {NATIVE_DATASET_ID, "cluster-native-v2-candidates"}:
             errors.append(f"line {line_number}: unexpected dataset_id")
+        else:
+            dataset_ids.add(dataset_id)
         source = metadata.get("source", "")
         if not isinstance(source, str) or not source.startswith(NATIVE_SOURCE_PREFIXES):
             errors.append(f"line {line_number}: source is not marked as original Cluster AI content")
@@ -142,10 +146,12 @@ def audit_file(path: Path) -> dict:
                 errors.append(f"line {line_number}: duplicate conversation")
             seen.add(digest)
 
+    if len(dataset_ids) > 1:
+        errors.append("dataset file mixes multiple dataset_id values; audit each dataset separately")
     approved = statuses.get("approved", 0)
     pending = total - approved
     return {
-        "dataset_id": NATIVE_DATASET_ID,
+        "dataset_id": next(iter(dataset_ids)) if len(dataset_ids) == 1 else None,
         "path": str(path),
         "total_records": total,
         "unique_records": len(seen),
