@@ -1,20 +1,191 @@
 # Cluster AI
 
-**An independent, from-scratch language-model research project by NodeScaleAI.**
+<p align="center">
+  <strong>NodeScaleAI · Independent Language Model Research</strong><br/>
+  Building a language model from random initialization, with an original-data-first workflow.
+</p>
 
-Cluster AI uses its own randomly initialized decoder-only Transformer. It does not load Qwen, Llama, Gemma, or another pretrained model.
+<p align="center">
+  <a href="https://github.com/NodescaleAi/Cluster-ai/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/NodescaleAi/Cluster-ai/actions/workflows/ci.yml/badge.svg"/></a>
+  <a href="https://github.com/NodescaleAi/Cluster-ai/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/NodescaleAi/Cluster-ai?style=flat"/></a>
+  <a href="https://github.com/NodescaleAi/Cluster-ai/issues"><img alt="Issues" src="https://img.shields.io/github/issues/NodescaleAi/Cluster-ai?style=flat"/></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white"/>
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-Transformer-EE4C2C?logo=pytorch&logoColor=white"/>
+  <img alt="Model" src="https://img.shields.io/badge/weights-random%20initialization-6f42c1"/>
+</p>
 
-> **Data policy (current direction):** Cluster AI's new training data must be original project-authored material. Third-party conversation and text corpora are not part of the native dataset. The older MOT-trained checkpoint is legacy and must not be described as trained exclusively on native data.
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#native-data--training">Training</a> ·
+  <a href="#evaluation--reproducibility">Evaluation</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-## Native dataset v1
+---
 
-The first original seed set is stored at [data/native/cluster_native_v1.jsonl](data/native/cluster_native_v1.jsonl). It contains 30 original seed conversations across English, Hindi, and Hinglish. It is a small bootstrap set, not a capable assistant corpus.
+## Overview
 
-Every record is currently `pending_human_review`. Do not change review status until a project maintainer has reviewed the complete example for correctness, privacy, safety, language quality, and rights. The project must also decide and document the redistribution license before approving or publishing the data.
+**Cluster AI** is an independent language-model engineering and research project by **NodeScaleAI**. The project is developing a decoder-only Transformer that starts with randomly initialized parameters and learns from project-controlled data.
 
-### Milestone 1 — native dataset audit
+The intended direction is deliberately simple and auditable:
 
-Run a structural and provenance audit:
+- Build and initialize the model inside this repository.
+- Use a UTF-8 byte-level tokenizer with a 256-token vocabulary.
+- Create original project data and record its provenance.
+- Keep dataset review, rights, and training-readiness checks explicit.
+- Train, evaluate, and compare checkpoints with reproducible artifacts.
+- Never present a code smoke test or a low training loss as proof of assistant quality.
+
+> **Pretrained-model policy:** the native training path does not initialize from Qwen, Llama, Gemma, or another third-party pretrained checkpoint. Historical checkpoints from earlier experiments are legacy artifacts and must not be described as native-data-only models.
+
+## Project status
+
+<table>
+  <tr><th align="left">Area</th><th align="left">Current state</th></tr>
+  <tr><td>Model implementation</td><td>Decoder-only Transformer and generation path implemented</td></tr>
+  <tr><td>Tokenizer</td><td>UTF-8 byte tokenizer; 256 token IDs</td></tr>
+  <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
+  <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
+  <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
+  <tr><td>Automated tests</td><td>Latest CI run #405 passed</td></tr>
+  <tr><td>Native training</td><td>No native pretraining or SFT run has been completed yet</td></tr>
+  <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
+</table>
+
+**Important:** approval metadata in the dataset records the project-owner acceptance decision and its scope. The preliminary screening was performed by an assistant. It does not independently establish every fact, guarantee legal rights, or substitute for specialist review. The data is authorized for internal project training only—not redistribution or public release.
+
+## Contents
+
+- [Overview](#overview)
+- [Project status](#project-status)
+- [Architecture](#architecture)
+- [Repository map](#repository-map)
+- [Quick start](#quick-start)
+- [Native data and training](#native-data--training)
+- [Assistant SFT](#assistant-supervised-fine-tuning)
+- [Evaluation and reproducibility](#evaluation--reproducibility)
+- [Termux CLI](#termux-cli)
+- [Data governance and security](#data-governance-and-security)
+- [Testing and CI](#testing-and-ci)
+- [Known limitations](#known-limitations)
+- [Roadmap](#roadmap)
+
+## Architecture
+
+```text
+                    Cluster AI
+                        |
+          +-------------+-------------+
+          |                           |
+    Native data                  Model core
+          |                           |
+  JSONL conversations       Byte tokenizer (256 IDs)
+          |                           |
+  Provenance + review        Random initialization
+          |                           |
+  Dataset audit              Decoder-only Transformer
+          |                           |
+  Readiness preflight        Train / generate
+          |                           |
+  Native corpus              Checkpoints + metrics
+          |                           |
+          +-------------+-------------+
+                        |
+              Held-out evaluation
+                        |
+          Human review + reproducible reports
+```
+
+### Model components
+
+| Component | Design |
+|---|---|
+| Model family | Decoder-only Transformer |
+| Initialization | Fresh random initialization for native pretraining |
+| Tokenization | UTF-8 byte-level, 256 token IDs |
+| Training objective | Next-token prediction |
+| Assistant tuning | Supervised fine-tuning on assistant response tokens |
+| Prompt masking | User/system prompt tokens are excluded from SFT loss |
+| Checkpoint safety | Configuration/tokenizer metadata, hashes, atomic writes |
+| Resume support | Model, optimizer, step, best loss, and RNG state |
+| Generation | Samples from learned model weights; no response dictionary |
+
+Byte-level encoding makes arbitrary UTF-8 text representable. It does **not** mean the model understands every language or script.
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| `cluster_ai/` | Model, tokenizer, and core implementation |
+| `data/native/` | Original native conversation data and review records |
+| `data/evaluation/` | Held-out evaluation data (keep restricted) |
+| `configs/` | Model and training configurations |
+| `tests/` | Unit and integration tests |
+| `scripts/` | Audits and engineering utilities |
+| `artifacts/` | Generated reports, metrics, and checkpoints (normally local/CI output) |
+| `train.py` | Next-token pretraining loop |
+| `train_sft.py` | Assistant supervised fine-tuning |
+| `chat.py` | Checkpoint-based text generation |
+| `audit_native_dataset.py` | Native dataset structure/provenance/review audit |
+| `native_training_preflight.py` | Read-only training-readiness check |
+| `audit_training_run.py` | Training-run artifact integrity audit |
+| `evaluate.py` | Held-out text evaluation |
+| `compare_evaluations.py` | Compatible evaluation report comparison |
+
+## Quick start
+
+### Requirements
+
+- Python 3.11 or newer
+- PyTorch (install a build compatible with your environment)
+- Dependencies listed in `requirements.txt`
+
+### Install
+
+```bash
+git clone https://github.com/NodescaleAi/Cluster-ai.git
+cd Cluster-ai
+
+python -m venv .venv
+source .venv/bin/activate
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+On Windows PowerShell, activate the environment with:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### Run the test suite
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Inspect a checkpoint
+
+After a valid checkpoint exists:
+
+```bash
+python chat.py --checkpoint artifacts/native_pretrain/cluster_ai.pt --cpu
+```
+
+The command requires a trained checkpoint at the supplied path. A randomly initialized model or a successful generation call is not evidence of useful language ability.
+
+## Native data & training
+
+The current seed dataset is:
+
+`data/native/cluster_native_v1.jsonl`
+
+It contains 30 short examples in English, Hindi, and Hinglish. This is a bootstrap dataset for pipeline engineering—not a sufficient language-model corpus.
+
+### 1. Audit the dataset
 
 ```bash
 python audit_native_dataset.py \
@@ -22,26 +193,22 @@ python audit_native_dataset.py \
   --output artifacts/native_dataset_audit.json
 ```
 
-The audit reports record counts, language distribution, review status, duplicates, and declared provenance. It does not replace human review or independently prove copyright ownership, consent, factual correctness, or privacy.
+The audit checks structure, declared provenance, record states, review evidence, and related dataset invariants. It cannot independently prove that declarations are true or establish legal ownership.
 
-### Milestone 2 — deterministic dataset split
-
-After approval, create conversation-level train and validation files. Language stratification keeps each language in both sets when that language has at least two examples:
+### 2. Run the read-only preflight
 
 ```bash
-python prepare_sft_data.py \
-  --input data/native/cluster_native_v1.jsonl \
-  --output-dir data/sft \
-  --validation-fraction 0.1 \
-  --seed 42 \
-  --stratify-language
+python native_training_preflight.py \
+  --dataset data/native/cluster_native_v1.jsonl \
+  --config configs/native_cpu.json \
+  --output artifacts/native_training_preflight.json
 ```
 
-Pending or unapproved records are rejected. Whole conversations are kept together to avoid train/validation leakage.
+Add `--require-ready` in automation to return a non-zero exit code if a required gate is blocked. Preflight does not approve records, prepare a corpus, or start training.
 
-### Milestone 3 — native corpus and fresh training
+### 3. Prepare the native-only corpus
 
-Prepare a pretraining corpus only from approved native conversations:
+Only after the audit and readiness gate pass:
 
 ```bash
 python prepare_native_corpus.py \
@@ -50,82 +217,49 @@ python prepare_native_corpus.py \
   --manifest artifacts/native_corpus_manifest.json
 ```
 
-This command refuses to run while even one record is pending or unapproved. It writes a SHA-256 manifest. The native training configuration uses a fresh random initialization; it does not load the historical MOT checkpoint or any external pretrained model:
+The preparation command enforces the dataset gate and writes a SHA-256 manifest for the prepared corpus.
+
+### 4. Run the small CPU experiment
+
+The current `configs/native_cpu.json` configuration specifies 100 maximum optimizer steps.
 
 ```bash
 python train.py --config configs/native_cpu.json --max-steps 100
 ```
 
-The 100-step CPU configuration is an engineering smoke run, not a useful-assistant training claim. Thirty short examples are far too little data for a general-purpose model.
+This is an **engineering smoke experiment**. With only 30 short examples, it cannot establish useful assistant behavior, factual reliability, or multilingual competence.
 
-### Milestone 4 — gated GitHub Actions training
+### 5. Optional GitHub Actions workflow
 
-Open the [Native-only Cluster AI training workflow](https://github.com/NodescaleAi/Cluster-ai/actions/workflows/native-training.yml) and manually run it only after the dataset is reviewed and all records are explicitly approved. The workflow runs tests, requires the native dataset audit to report `training_ready`, prepares the corpus, trains from random initialization, and uploads a short-lived checkpoint/report artifact.
+The [Native-only Cluster AI training workflow](https://github.com/NodescaleAi/Cluster-ai/actions/workflows/native-training.yml) can be manually dispatched. It runs repository tests, requires the native dataset audit to report `training_ready`, prepares the corpus, trains from random initialization, and uploads run artifacts.
 
-The workflow is expected to stop at the audit step while the current seed records remain pending. That is an intentional safety gate, not a failure.
+The workflow is fail-closed: if the dataset audit does not pass the readiness gate, training stops before corpus preparation. A passing standard CI workflow is not the same as a successful native training run.
 
+## Assistant supervised fine-tuning
 
-### Milestone 5 — human review sheet
+The repository includes a supervised fine-tuning (SFT) path for assistant-style conversations.
 
-Export all native examples to a CSV that can be opened in a spreadsheet app:
+The intended sequence is:
 
-```bash
-python review_native_dataset.py export \
-  --input data/native/cluster_native_v1.jsonl \
-  --output artifacts/native_review_sheet.csv
-```
+1. Complete native-data governance and readiness checks.
+2. Create a fresh native pretraining checkpoint.
+3. Create conversation-level training and validation splits.
+4. Fine-tune only on approved assistant examples.
+5. Evaluate on a genuinely held-out benchmark.
+6. Have generated answers reviewed by people.
 
-Review every conversation. Fill `decision` with `approve` or `reject`. An approval requires `yes` in all six columns: `topic_tags_checked`, `correctness_checked`, `privacy_checked`, `safety_checked`, `language_checked`, and `rights_confirmed`. A reviewer must not mark rights confirmed unless the contributor's rights and the project's intended use are actually established. Add optional notes for rejected or corrected examples.
-
-Apply the completed sheet to a **new** dataset file; the original seed file is not overwritten:
-
-```bash
-python review_native_dataset.py apply \
-  --input data/native/cluster_native_v1.jsonl \
-  --sheet artifacts/native_review_sheet.csv \
-  --output data/native/cluster_native_v1_reviewed.jsonl
-```
-
-The tool requires exactly one decision for every example and blocks approvals with any unchecked gate. Its checklist records the reviewer's declarations; it cannot independently prove that a review happened or that rights are valid. Keep the reviewed file local until the project owner decides what may be published. Only use an approved, rights-cleared dataset for training.
-
-
-### Milestone 6 — language, topic, and script coverage
-
-The first 30 examples now have **proposed** topic tags. These are annotations for review, not proof that the topics are covered well. Generate a coverage report:
-
-```bash
-python audit_native_coverage.py \
-  --input data/native/cluster_native_v1.jsonl \
-  --output artifacts/native_coverage_report.json
-```
-
-The report counts language labels, topic tags, writing-system characters, review states, and assistant-answer byte lengths. It flags missing topic labels and warns when Hindi/Hinglish labels are written only in Latin script. It does not infer language ability from Unicode support.
-
-The topic tags are intentionally marked `proposed_pending_human_review`. Confirm or correct them in the review sheet by setting `topic_tags_checked=yes`; do not treat them as verified until a human checks them. Use the report to decide which subjects and writing systems need original examples next. Keep every new example pending review.
-
-## Model and tokenizer
-
-- Decoder-only Transformer initialized from random weights.
-- UTF-8 byte tokenizer (256 token IDs); it can encode Unicode text but does not thereby understand every language.
-- Chat generation samples from the model weights; it does not use a hardcoded response dictionary.
-- The model learns response length from examples and the learned end marker; the generation limit is only a safety ceiling.
-
-## Assistant conversation training (SFT)
-
-The repository includes a real assistant-supervised fine-tuning path. It starts from a Cluster AI checkpoint created by this project; it does not download or use an external pretrained model. The SFT trainer masks user/system prompt tokens with `-100`, so optimization is applied to assistant reply content and the learned end marker. Validation loss is averaged over assistant target tokens only.
-
-After the native dataset has genuinely passed the human-review and rights gates, create separate whole-conversation splits:
+Create deterministic conversation-level splits:
 
 ```bash
 python prepare_sft_data.py \
-  --input data/native/cluster_native_v1_reviewed.jsonl \
+  --input data/native/cluster_native_v1.jsonl \
   --output-dir data/sft \
   --validation-fraction 0.1 \
   --seed 42 \
   --stratify-language
 ```
 
-First create a from-scratch native checkpoint using the approved native corpus (see Milestone 3 above). Then fine-tune that checkpoint on the approved conversation splits:
+Fine-tune a native checkpoint:
 
 ```bash
 python train_sft.py \
@@ -137,72 +271,54 @@ python train_sft.py \
   --cpu
 ```
 
-The SFT trainer rejects unapproved records and any exact conversation appearing in both train and validation. It validates optimizer settings, enforces legal training/validation state transitions, restores the model's prior mode after validation, and uses optional `early_stopping_patience` plus `early_stopping_min_delta` settings in the JSON config. Metrics are written to a temporary file and published atomically only after a successful run; an interrupted run cannot replace the previous metrics CSV. It writes `cluster_ai_sft.pt`, `cluster_ai_sft_best.pt`, metrics, and a report. To chat with a trained SFT checkpoint:
+The SFT objective masks user/system prompt tokens and optimizes assistant response tokens. The data tooling keeps whole conversations together to reduce train/validation leakage.
+
+Chat with an SFT checkpoint:
 
 ```bash
 python chat.py --checkpoint artifacts/sft/cluster_ai_sft.pt --cpu
 ```
 
-**Current status:** this pipeline is implemented and tested, but no native pretraining or SFT run has been performed. The 30 seed conversations are still pending human review, so the approved-data gates correctly prevent training. A working generation code path is not evidence of a capable assistant; useful conversation ability requires a substantially larger original dataset, real training, held-out evaluation, and human review of generated answers.
+No SFT run has been completed yet.
 
-## Data and privacy rules
+## Evaluation & reproducibility
 
-- Do not add third-party corpora, scraped conversations, private chats, personal data, secrets, or credentials to the native dataset.
-- Every example must be original project-authored content or contributed with explicit rights and permission.
-- Keep held-out evaluation examples separate from training data.
-- Pending examples must not be used for SFT. Human review is required for correctness, privacy, safety, and language quality.
-- Existing historical checkpoints may have been trained on earlier external text. Rebuild from random initialization on an approved native corpus before claiming an exclusively native-data model.
+Training loss is a diagnostic—not a quality score. Cluster AI includes tools to make experiments easier to inspect and compare.
 
-## Tests
+### Evaluate a checkpoint
 
 ```bash
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
+python evaluate.py \
+  --checkpoint artifacts/native_pretrain/cluster_ai.pt \
+  --text-file data/evaluation/heldout.txt \
+  --batch-size 16 \
+  --output artifacts/evaluation.json
 ```
 
-## Current limitations
-
-The seed dataset is small. UTF-8 support is not multilingual competence. Training loss alone does not establish answer quality. A meaningful assistant requires a much larger original corpus, held-out evaluation, human review, and repeated training.
-
----
-
-**NodeScaleAI · Cluster AI**
-
-### Milestone 7 — original-data contribution pack
-
-Generate a spreadsheet-friendly set of empty contribution slots:
+### Compare two compatible reports
 
 ```bash
-python create_native_contribution_pack.py \
-  --output artifacts/native_contribution_pack.csv
+python compare_evaluations.py \
+  --baseline artifacts/baseline_eval.json \
+  --candidate artifacts/candidate_eval.json \
+  --output artifacts/evaluation_comparison.json
 ```
 
-The first pack contains 18 slots: six topic areas for each of English (Latin), Hindi (Devanagari), and Hinglish (Latin). It supplies authoring guidance, not prewritten conversations. Contributors must write original questions and answers themselves, identify the contribution/permission basis, and document rights. Keep personal data and private chats out of the dataset.
+Comparisons require matching evaluation data, tokenizer, settings, and token counts. A lower next-token loss does not prove better conversations, factual accuracy, safety, or helpfulness.
 
-The generated CSV is a collection worksheet only. It is **not** accepted by the training pipeline, does not create JSONL records, and cannot approve examples. A maintainer must transfer genuinely contributed material into the native dataset format, preserve provenance, and complete the existing human review process. All new material starts as pending; no automatic approval or training is performed.
-
-### Milestone 8 — gated contribution import
-
-After contributors complete the CSV, convert it into a **new combined JSONL file**:
+### Audit a training run
 
 ```bash
-python import_native_contributions.py \
-  --sheet artifacts/native_contribution_pack.csv \
-  --existing data/native/cluster_native_v1.jsonl \
-  --output data/native/cluster_native_v2_candidate.jsonl
+python audit_training_run.py \
+  --manifest artifacts/native_pretrain/training_run.json \
+  --output artifacts/training_run_audit.json
 ```
 
-The importer skips untouched blank slots and rejects incomplete rows, unsupported topic labels, invalid language/script pairings, missing contributor/rights declarations, duplicate IDs, and duplicate conversation content. It records the contributor declaration and provenance fields, but does not independently verify identity, ownership, permission, legal rights, factuality, privacy, or safety.
+Run manifests and checkpoint metadata record hashes and configuration details to help detect accidental mismatches. Hashes identify bytes; they do not prove data quality, ownership, or model capability.
 
-Every imported record is marked `pending_human_review`; topic tags remain proposed. The original dataset is never overwritten, and the candidate output is not automatically training-ready. Run the native dataset audit on the candidate, then export and complete the existing human review process before any training. Do not publish contributor details or private contact information in the dataset.
+### Protect held-out evaluation data
 
-
-
-### Milestone 9 — held-out evaluation and leakage protection
-
-Keep evaluation prompts and reference answers in a separate benchmark JSONL file. Do not copy benchmark records into the native conversation dataset or SFT training file. Mark any reserved conversation record with `metadata.evaluation_only=true` or `metadata.split="evaluation"`; the SFT splitter rejects these records.
-
-Before reporting benchmark results, compare the approved SFT training file with the separately reviewed benchmark:
+Keep benchmark prompts and reference answers out of training files. The repository also includes a leakage audit:
 
 ```bash
 python audit_evaluation_leakage.py \
@@ -211,262 +327,73 @@ python audit_evaluation_leakage.py \
   --output artifacts/evaluation_leakage_audit.json
 ```
 
-The check requires approved records in both inputs and rejects exact normalized overlap between any training message and a benchmark prompt/reference answer. A passing report only rules out this narrow form of exact-text contamination. It cannot detect paraphrases, semantic leakage, facts shared between sets, or data contamination in earlier checkpoints. Keep held-out examples private from training authors and review their provenance independently. Do not create or approve evaluation examples automatically; write original questions and reference answers, document rights, and complete human review first.
+This check detects exact normalized text overlap. It does not detect paraphrases or semantic leakage.
 
+## Termux CLI
 
-### Milestone 10 — language and writing-system diagnostics
-
-Audit observed Unicode writing systems for each declared language in the native JSONL dataset:
-
-\`\`\`bash
-python audit_language_scripts.py \
-  --input data/native/cluster_native_v1.jsonl \
-  --output artifacts/language_script_audit.json
-\`\`\`
-
-The report separates language-tag counts from observed letter/script counts. It flags Hindi records with no Devanagari letters so romanized Hindi can be reviewed separately, and checks obvious annotation/script mismatches in English and Hinglish. It does not automatically rewrite tags or reject romanized Hindi. Add original Devanagari examples only through the contribution and human-review workflow.
-
-This is a data-quality diagnostic, not a language detector or model benchmark. Unicode coverage does not establish multilingual understanding, fluency, factual accuracy, or translation quality.
-
-
-### Milestone 11 — reproducible validation measurements
-
-The training loop now builds a fixed set of validation windows once, using the configured seed plus one. Every checkpoint is evaluated on those same windows, making validation-loss comparisons less noisy and reproducible for a given dataset, configuration, and seed. Training batches remain randomly sampled. The \`--max-steps 0\` override is also rejected instead of silently falling back to the configured step count.
-
-This improves measurement consistency; it does not improve the model's learned knowledge by itself or prove response quality. Keep the validation data genuinely held out and use human-reviewed benchmarks for response-quality assessment.
-
-Run the tests:
-
-\`\`\`bash
-python -m unittest tests.test_training_evaluation -v
-\`\`\`
-
-
-### Milestone 12 — checkpoint generation diagnostics
-
-Generate answers from a reviewed, held-out benchmark and save them for human assessment:
-
-```bash
-python evaluate_benchmark.py \
-  --checkpoint artifacts/cluster_ai.pt \
-  --benchmark data/evaluation/native_eval_v1.jsonl \
-  --output artifacts/benchmark_review.json \
-  --seed 42 --temperature 0.8 --top-k 40 --cpu
-```
-
-Each benchmark prompt receives a deterministic random-number stream derived from the configured seed and its position, making repeated runs comparable when the checkpoint, benchmark order, runtime, and sampling settings are unchanged. The report now includes generated-token count, unique-token ratio, and repeated bigram/trigram fractions for each answer. These are token-pattern diagnostics only; they do not score correctness, helpfulness, coherence, or language fluency. Every output remains `pending_human_model_output_review`.
-
-Run the focused checks with:
-
-```bash
-python -m unittest tests.test_generation_metrics tests.test_evaluate_benchmark -v
-```
-
-Repetition penalties and sampling settings can change surface patterns, but they cannot create missing knowledge or repair an inadequate dataset. Do not tune against the held-out benchmark itself; use a separate development set for iterative tuning, and keep the final benchmark blind.
-
-
-### Milestone 13 — blind review and evaluation provenance
-
-The benchmark evaluator now writes two separate files:
-
-- `artifacts/benchmark_review.json`: prompts, generated answers, rubrics, and token diagnostics. It intentionally excludes reference answers.
-- `artifacts/benchmark_review_answer_key.json`: matching IDs and reference answers. Keep this file restricted until blind review is complete.
-
-Example:
-
-```bash
-python evaluate_benchmark.py \
-  --checkpoint artifacts/cluster_ai.pt \
-  --benchmark data/evaluation/native_eval_v1.jsonl \
-  --output artifacts/benchmark_review.json \
-  --answer-key-output artifacts/restricted/benchmark_answer_key.json \
-  --seed 42 --cpu
-```
-
-Both reports are linked by the benchmark SHA-256 digest. The blind report also records the checkpoint SHA-256 digest, so reviewers can identify the exact checkpoint and benchmark used. Hashes establish file identity, not data quality, provenance truth, or model capability. Store the answer key in a restricted location and do not share it with reviewers before they finish their independent assessment.
-
-
-### Milestone 14 — native training launch preflight
-
-Before preparing a corpus or starting training, run the read-only preflight:
-
-```bash
-python native_training_preflight.py \
-  --dataset data/native/cluster_native_v1.jsonl \
-  --config configs/native_cpu.json \
-  --output artifacts/native_training_preflight.json
-```
-
-It checks the native dataset audit, pending/unapproved record count, dataset ID consistency, and basic training-config fields. It prints blockers and the next actions, but never changes review states, writes a corpus, or starts training. Add `--require-ready` in automation to return a non-zero exit code while blocked. A passing preflight is permission to proceed to corpus preparation only; it is not evidence of dataset quality or model capability.
-
-
-### Milestone 15 — strict human-approval evidence gate
-
-The native dataset audit now refuses to mark an all-approved dataset as training-ready unless every approved record also contains all six explicit review-checklist confirmations (`topic_tags`, `correctness`, `privacy`, `safety`, `language_quality`, and `rights`) and its topic tags are marked `human_reviewed`. The review-sheet importer marks topic tags human-reviewed only when an explicit approval is applied. Merely changing `review_status` to `approved` is no longer enough.
-
-Run the audit and preflight again after completing a genuine review:
-
-```bash
-python audit_native_dataset.py --input data/native/cluster_native_v1.jsonl
-python native_training_preflight.py
-```
-
-This gate checks recorded review evidence, not whether the declarations are truthful. Reviewers must actually verify rights, privacy, safety, correctness, and language quality. The existing 30 seed records remain pending; this milestone does not approve them or start training.
-
-
-## Termux milestones 17–20 — release preparation
-
-The CLI now has a read-only runtime diagnostic:
+The repository includes a Termux-oriented command-line interface. Its read-only diagnostic can be run with:
 
 ```sh
 clusterai --doctor
 ```
 
-It checks the installed source files, a real PyTorch import, and the local checkpoint at `~/.clusterai/cluster_ai.pt` (overridable with `CLUSTERAI_CHECKPOINT`). It does not train or modify files.
-
-The package release audit is intentionally fail-closed while the draft recipe still uses a moving branch and skips source checksum verification:
-
-```bash
-python scripts/audit_termux_package.py
-```
-
-The unit-test workflow checks the Termux shell launcher syntax and covers the doctor and package-release gate. Passing CI does **not** mean a Termux .deb has been built or that PyTorch runs on Android.
-
-Before the target `pkg install clusterai` command can be announced as working, the release still needs an immutable versioned source archive with a verified SHA-256, an aarch64 package build, a demonstrated PyTorch runtime on the target device, a clean-device install/inference test, and signed APT metadata. No unsigned repository or unverified binary should be installed.
-
-
-## Milestone 21 — GitHub-hosted model smoke test
-
-The standard GitHub Actions test workflow now runs `scripts/smoke_test_model.py` after the unit tests. It checks a tiny randomly initialized Transformer on the GitHub runner: forward-pass shape, finite loss, finite backward gradients, and a short generation call. The workflow also runs the native dataset audit and read-only training preflight.
-
-This milestone is performed by GitHub Actions; it does not require Termux commands from the project maintainer. It does **not** approve dataset records, prepare a training corpus, or start training. The current native seed records remain pending human review, so the preflight is expected to report training as blocked.
-
-A passing smoke test proves that the code path executes in the GitHub runner environment. It does not prove Android/Termux compatibility, model quality, multilingual competence, or successful native-data training.
-
-
-## Milestone 22 — GitHub-generated native review pack
-
-The GitHub Actions workflow now exports the original native dataset into a spreadsheet-friendly CSV and creates the dataset coverage, audit, and read-only training-preflight reports. It uploads these four files as the `cluster-ai-native-review-pack` workflow artifact for 14 days.
-
-Download the artifact from a successful run's **Actions → workflow run → Artifacts** section. Review every record yourself before making any decision. The workflow only exports and audits; it never fills approval decisions, changes review states, creates a training corpus, or starts training. The current 30 seed records remain pending review, and the preflight is expected to stay blocked until genuine review and rights clearance are completed.
-
-
-## Milestone 23 — Review-pack integrity verification
-
-The workflow now verifies that the exported CSV contains every source example exactly once, preserves each record's language, conversation, and proposed topic tags, and leaves every reviewer decision/checklist/notes field blank. Dedicated tests cover a valid export and reject edited content, missing records, and pre-filled approval fields. This protects the review handoff from accidental omissions or accidental approvals; it does not replace a human review.
-
-The Transformer smoke test is invoked as a Python module so the repository root is available for imports in GitHub Actions. A successful smoke test still means execution only, not dataset training or demonstrated response quality.
-
-
-
-## Milestone 24 — benchmark review provenance gate
-
-Approved multilingual benchmark records now require a non-identifying reviewer alias, a valid YYYY-MM-DD review date, review notes, and explicit confirmation of all five checklist fields: language quality, factual accuracy, rubric fit, privacy, and rights. This is a metadata gate only; it cannot prove that a review genuinely occurred or that a declaration is correct. It does not approve any existing benchmark data.
-
-
-## Milestone 25 — reproducible evaluation provenance
-
-The held-out text evaluator now records SHA-256 hashes for the exact checkpoint and evaluation-file bytes, a stable hash of the model configuration, a stable hash of the tokenizer configuration, the model configuration itself, runtime versions, and the evaluation method and batch size. The report is versioned so later tooling can distinguish its schema. Hashes make inputs identifiable and comparisons more reproducible; they do not prove that a held-out file is high quality, independent from training data, or properly licensed.
-
-The evaluator rejects non-positive batch sizes. Unit tests cover exact-byte file hashing, canonical JSON hashing, and invalid batch-size handling. The benchmark and leakage test fixtures were also updated to satisfy the stricter provenance schema; fixture metadata is test scaffolding, not approval of real benchmark records.
-
-Example:
-
-```bash
-python evaluate.py --checkpoint path/to/checkpoint.pt --text-file path/to/heldout.txt --batch-size 16 --output artifacts/evaluation.json
-```
-
-This milestone adds evaluation reporting only. It does not train the model, claim benchmark performance, or change the pending review state of the 30 native seed records. The separate Termux CLI project remains out of scope.
-
-
-### Milestone 26 — compatible checkpoint comparisons
-
-Use the Milestone 25 evaluator to create one report per checkpoint, always using the exact same held-out text file and evaluation settings:
-
-```bash
-python evaluate.py --checkpoint artifacts/baseline.pt --text-file data/evaluation/heldout.txt --batch-size 16 --output artifacts/baseline_eval.json
-python evaluate.py --checkpoint artifacts/candidate.pt --text-file data/evaluation/heldout.txt --batch-size 16 --output artifacts/candidate_eval.json
-python compare_evaluations.py --baseline artifacts/baseline_eval.json --candidate artifacts/candidate_eval.json --output artifacts/evaluation_comparison.json
-```
-
-The comparison tool refuses to compare reports if the evaluation-file SHA-256, tokenizer SHA-256, evaluation settings, or evaluated-token count differ. It also rejects a report compared against the same checkpoint. The output includes baseline/candidate checkpoint hashes, mean-loss and perplexity deltas, relative mean-loss change, and warnings when runtime or device differ.
-
-A lower next-token loss is only a narrow language-model metric. It does not prove better chat responses, factual accuracy, safety, helpfulness, or multilingual competence. Hashes identify exact bytes; they do not prove that the held-out data is independent, representative, or rights-cleared. Keep the final benchmark blind and out of training.
-
-This milestone adds comparison tooling and automated tests only. It does not train checkpoints or change any native dataset review status.
-
-
-### Milestone 27 — checkpoint integrity and safe lifecycle
-
-Training checkpoints now carry a versioned metadata block containing stable SHA-256 digests of the model configuration and tokenizer configuration. The shared checkpoint loader validates those digests before inspection or evaluation; legacy checkpoints without the metadata remain readable for compatibility.
-
-Checkpoint writes use a temporary file in the destination directory followed by an atomic replacement, so an interrupted write is less likely to leave a partially written checkpoint. Training refuses to overwrite existing `cluster_ai.pt` or `cluster_ai_best.pt` files by default. To intentionally replace them, first back up any checkpoint you need, then pass:
-
-```bash
-python train.py --config configs/native_cpu.json --overwrite-checkpoints
-```
-
-The native training launcher does not enable overwrite automatically. This milestone adds persistence safeguards and tests only; it does not train the model, validate model quality, approve dataset records, or change the pending status of the native seed data. A metadata hash detects accidental mismatch; it does not prove who created a checkpoint or whether its training data was appropriate.
-
-
-## Milestone 28 — compatible training resume
-
-Training can now resume from a dedicated `cluster_ai_resume.pt` file. The resume state includes model weights, optimizer state, the next step, best validation loss, and Python/PyTorch (plus CUDA when available) random-number-generator state.
-
-A resume is accepted only when the model configuration, tokenizer, effective training configuration, and exact corpus SHA-256 all match. This prevents accidentally continuing with a different dataset or incompatible settings. Metrics append to the existing CSV instead of being erased.
-
-Example, after a run has produced a resume checkpoint:
-
-```bash
-python train.py --config configs/native_cpu.json \
-  --resume artifacts/native_pretrain/cluster_ai_resume.pt
-```
-
-Resume checkpoints are written after evaluation intervals and at the final step. If a process stops between those saves, work since the last saved interval may need to be repeated. Keep the config and corpus unchanged; the configured maximum step count must also match. This feature does not bypass the native dataset approval gate and does not itself start training.
-
-## Milestone 29 — training run provenance and integrity audit
-
-Every training run now writes an atomic `training_run.json` manifest beside its metrics and checkpoints. It records the exact model/tokenizer/training configuration hashes, corpus hash, device, progress, timestamps, resume count, metrics filename, and hashes of available checkpoint files. The manifest is updated as the run progresses and marked completed only after the final checkpoint is saved.
-
-Audit a completed or interrupted run with:
-
-```bash
-python audit_training_run.py \
-  --manifest artifacts/native_pretrain/training_run.json \
-  --output artifacts/training_run_audit.json
-```
-
-The auditor checks the corpus hash, configuration hashes, metrics schema and step ordering, and every checkpoint hash recorded in the manifest. A completed run must have both best and final checkpoints. These checks establish file consistency, not dataset ownership, truthfulness of human review, training quality, or assistant capability. No native records are automatically approved by this tooling.
-
-
-### Milestone 30 — synthetic training recovery integration test
-
-The CI suite now runs a tiny end-to-end training test against temporary synthetic text created inside the test. It verifies that a fresh run writes checkpoints and a run manifest, that the resume command can reopen the completed run without resetting its metrics, and that the manifest auditor verifies the resulting files and hashes.
-
-Run this check locally with:
-
-```bash
-python -m unittest tests.test_training_recovery -v
-```
-
-This is an engineering integration test only. It does not use, approve, or train on the native dataset, and it is not evidence that the model has learned useful responses. The native dataset remains blocked until every record has completed the required human review and rights checks.
-
-
-## Dataset schema migration
-
-Native conversation records use an explicit root `schema_version`. Legacy records
-without a version can be annotated losslessly into schema v1 in a **new** file:
-
-```bash
-python migrate_native_dataset.py \
-  --input data/native/cluster_native_v1.jsonl \
-  --output data/native/cluster_native_v1_schema_v1.jsonl
-```
-
-The migration does not edit conversation text, review status, rights declarations,
-or approval fields. It refuses in-place overwrites and unknown future schema versions.
-Schema annotation is not dataset approval and does not authorize training.
-
-Re-importing the same contribution CSV against an output that already contains
-those contributions is idempotent for exact ID/content matches. Reusing an ID
-with changed content, or submitting duplicate content under another ID, is rejected.
+The doctor checks the installed source, PyTorch import, and configured local checkpoint. It does not train a model. Android compatibility and package-release readiness must be verified on a real target device; a passing GitHub runner test does not prove Termux compatibility.
+
+## Data governance and security
+
+- Use original project-authored material or contributions with explicit, documented permission.
+- Keep the current seed data restricted to the authorized internal training purpose.
+- Do not redistribute or publicly release the current seed dataset.
+- Do not add private chats, personal information, credentials, secrets, or scraped third-party corpora.
+- Keep evaluation answer keys restricted until blind review is complete.
+- Keep new contributions pending until the required checks and rights review are complete.
+- Do not infer legal rights, factual correctness, or safety from a metadata flag alone.
+- Do not publish local checkpoints, private datasets, access tokens, or personal review information.
+
+The current 30-record seed has project-owner acceptance of an assistant-prepared preliminary screening report. That provenance must remain visible; it must not be described as independent human verification or legal certification.
+
+## Testing and CI
+
+The GitHub Actions test workflow checks the repository's engineering paths, including:
+
+- Unit tests
+- Termux launcher syntax
+- Synthetic training and checkpoint-resume recovery
+- Evaluation comparison and training-run audit CLIs
+- Transformer forward pass, backward pass, and generation smoke test
+- Model initialization and parameter-count checks
+- Native tokenizer integrity
+- Native dataset audit and review-pack integrity
+
+**Latest verified result:** CI run [#405](https://github.com/NodescaleAi/Cluster-ai/actions/runs/50788092036) completed successfully.
+
+CI validates code execution in the GitHub runner environment. It does not mean the native training workflow ran, a checkpoint was trained on the native dataset, or the model is a capable assistant.
+
+## Known limitations
+
+- Thirty short seed examples are far too little data for a general-purpose assistant.
+- Byte-level Unicode support is not multilingual understanding.
+- A working tokenizer, Transformer, or generation loop does not imply useful responses.
+- Training loss and perplexity are narrow statistical measurements.
+- Automated screening and metadata checks cannot independently establish legal rights or guarantee review quality.
+- Android/Termux performance and packaging need separate device-level verification.
+- No native pretraining or SFT run has been completed.
+
+## Roadmap
+
+| Stage | Goal | Exit evidence |
+|---|---|---|
+| Engineering foundation | Model, tokenizer, training, checkpoint lifecycle | Automated tests and reproducible smoke checks |
+| Native data governance | Original examples, provenance, review, rights | Audited dataset and documented authorization |
+| First native experiment | Fresh-init 100-step CPU run | Corpus manifest, run manifest, checkpoints, metrics |
+| Assistant SFT | Assistant-target training | SFT metrics and checkpoint |
+| Evaluation | Blind held-out testing and human review | Reproducible reports and reviewed outputs |
+| Scale-up | Expand original data and improve training | Larger validated dataset and repeatable quality gains |
+| Device support | Termux packaging and Android validation | Verified install and inference on target hardware |
+
+---
+
+<p align="center">
+  <strong>NodeScaleAI · Cluster AI</strong><br/>
+  <sub>Research first. Reproducibility always. No capability claims without evidence.</sub>
+</p>
