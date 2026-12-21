@@ -109,7 +109,7 @@ class NativeReviewTests(unittest.TestCase):
                 "permission_basis": "ai_generated_original_draft",
                 "license": "No training authorization asserted; decision required",
             })
-        self.source.write_text("\\n".join(json.dumps(x) for x in rows) + "\\n", encoding="utf-8")
+        self.source.write_text("\n".join(json.dumps(x) for x in rows) + "\n", encoding="utf-8")
         sheet = self.root / "review.csv"
         export_review_sheet(self.source, sheet)
         reviewed = self._load_rows(sheet)
@@ -128,7 +128,7 @@ class NativeReviewTests(unittest.TestCase):
                 "permission_basis": "ai_generated_original_draft",
                 "license": "No training authorization asserted; decision required",
             })
-        self.source.write_text("\\n".join(json.dumps(x) for x in rows) + "\\n", encoding="utf-8")
+        self.source.write_text("\n".join(json.dumps(x) for x in rows) + "\n", encoding="utf-8")
         sheet = self.root / "review.csv"
         export_review_sheet(self.source, sheet)
         reviewed = self._load_rows(sheet)
