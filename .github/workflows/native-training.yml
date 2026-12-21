@@ -10,7 +10,7 @@ on:
       max_steps:
         description: "Maximum optimizer steps for this small CPU experiment"
         required: true
-        default: "500"
+        default: "2000"
         type: string
 
 permissions:
@@ -52,9 +52,9 @@ jobs:
             --output data/native/native_pretrain.txt \
             --manifest artifacts/native_corpus_manifest.json
 
-      - name: Train from random initialization
+      - name: Train byte-level character-pattern model from random initialization
         run: |
-          STEPS="${{ inputs.max_steps || '500' }}"
+          STEPS="${{ inputs.max_steps || '2000' }}"
           python train.py \
             --config configs/native_cpu.json \
             --max-steps "$STEPS"
@@ -63,7 +63,7 @@ jobs:
         run: |
           python inspect_checkpoint.py \
             --checkpoint artifacts/native_pretrain/cluster_ai.pt \
-            --max-new-tokens 24 \
+            --max-new-tokens 48 \
             --output artifacts/native_pretrain/checkpoint_report.json
 
       - name: Upload native training artifacts
