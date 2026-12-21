@@ -23,6 +23,14 @@ def record(item_id, status="approved"):
                 "topic_tags": True, "correctness": True, "privacy": True,
                 "safety": True, "language_quality": True, "rights": True,
             } if status == "approved" else {},
+            **({
+                "review_audit": {
+                    "reviewer_alias": "fixture-reviewer",
+                    "reviewed_at_utc": "2026-12-21T10:00:00Z",
+                    "decision": "approve",
+                    "decision_reason": "Synthetic test fixture with all required checks.",
+                }
+            } if status == "approved" else {}),
         },
         "messages": [
             {"role": "user", "content": "What is a model?"},
