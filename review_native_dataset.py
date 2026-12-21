@@ -1,17 +1,36 @@
-"""Export a human-review sheet and apply explicit review decisions to native data."""
+"""Export a human-review sheet and apply explicit, auditable decisions to native data."""
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 FIELDS = [
-    "example_id", "language", "conversation", "proposed_topics", "decision", "topic_tags_checked", "correctness_checked",
-    "privacy_checked", "safety_checked", "language_checked", "rights_confirmed",
-    "reviewer_notes",
+    "example_id", "language", "conversation", "proposed_topics", "decision",
+    "topic_tags_checked", "correctness_checked", "privacy_checked", "safety_checked",
+    "language_checked", "rights_confirmed", "reviewer_alias", "reviewed_at_utc",
+    "decision_reason", "reviewer_notes",
 ]
 YES = {"yes", "y", "true"}
+CHECKS = (
+    "topic_tags_checked", "correctness_checked", "privacy_checked",
+    "safety_checked", "language_checked", "rights_confirmed",
+)
+
+
+def _parse_utc_timestamp(value: str, row_no: int) -> str:
+    raw = value.strip()
+    if not raw:
+        raise ValueError(f"row {row_no}: reviewed_at_utc is required")
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"row {row_no}: reviewed_at_utc must be ISO-8601 with a UTC timezone") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise ValueError(f"row {row_no}: reviewed_at_utc must include the UTC timezone (+00:00 or Z)")
+    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def load_records(path: Path) -> list[dict]:
@@ -53,6 +72,9 @@ def export_review_sheet(source: Path, destination: Path) -> int:
                 "safety_checked": "",
                 "language_checked": "",
                 "rights_confirmed": "",
+                "reviewer_alias": "",
+                "reviewed_at_utc": "",
+                "decision_reason": "",
                 "reviewer_notes": "",
             })
     return len(records)
@@ -76,40 +98,59 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
             decision = row.get("decision", "").strip().lower()
             if decision not in {"approve", "reject"}:
                 raise ValueError(f"row {row_no}: decision must be approve or reject")
+
+            reviewer_alias = row.get("reviewer_alias", "").strip()
+            if not reviewer_alias:
+                raise ValueError(f"row {row_no}: reviewer_alias is required")
+            reviewed_at_utc = _parse_utc_timestamp(row.get("reviewed_at_utc", ""), row_no)
+            decision_reason = row.get("decision_reason", "").strip()
+            if not decision_reason:
+                raise ValueError(f"row {row_no}: decision_reason is required")
+
             if decision == "approve":
-                failed = [key for key in (
-                    "topic_tags_checked", "correctness_checked", "privacy_checked", "safety_checked",
-                    "language_checked", "rights_confirmed"
-                ) if row.get(key, "").strip().lower() not in YES]
+                failed = [key for key in CHECKS if row.get(key, "").strip().lower() not in YES]
                 if failed:
                     raise ValueError(
                         f"row {row_no}: cannot approve {example_id}; confirm: " + ", ".join(failed)
                     )
-            decisions[example_id] = (decision, row.get("reviewer_notes", "").strip())
+            decisions[example_id] = {
+                "decision": decision,
+                "reviewer_alias": reviewer_alias,
+                "reviewed_at_utc": reviewed_at_utc,
+                "decision_reason": decision_reason,
+                "reviewer_notes": row.get("reviewer_notes", "").strip(),
+            }
 
     if set(decisions) != set(by_id):
         missing = sorted(set(by_id) - set(decisions))
         raise ValueError("Every example must be reviewed exactly once; missing: " + ", ".join(missing))
 
-    for example_id, (decision, notes) in decisions.items():
+    for example_id, decision_data in decisions.items():
         metadata = by_id[example_id]["metadata"]
-        metadata["review_status"] = "approved" if decision == "approve" else "rejected"
-        metadata["review_notes"] = notes
-        metadata["topic_tag_status"] = "human_reviewed" if decision == "approve" else "not_approved"
+        approved = decision_data["decision"] == "approve"
+        metadata["review_status"] = "approved" if approved else "rejected"
+        metadata["review_notes"] = decision_data["reviewer_notes"]
+        metadata["topic_tag_status"] = "human_reviewed" if approved else "not_approved"
         metadata["review_checklist"] = {
-            "topic_tags": decision == "approve",
-            "correctness": decision == "approve",
-            "privacy": decision == "approve",
-            "safety": decision == "approve",
-            "language_quality": decision == "approve",
-            "rights": decision == "approve",
+            "topic_tags": approved,
+            "correctness": approved,
+            "privacy": approved,
+            "safety": approved,
+            "language_quality": approved,
+            "rights": approved,
+        }
+        metadata["review_audit"] = {
+            "reviewer_alias": decision_data["reviewer_alias"],
+            "reviewed_at_utc": decision_data["reviewed_at_utc"],
+            "decision": decision_data["decision"],
+            "decision_reason": decision_data["decision_reason"],
         }
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", encoding="utf-8") as handle:
         for record in records:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    return sum(1 for decision, _ in decisions.values() if decision == "approve")
+    return sum(1 for item in decisions.values() if item["decision"] == "approve")
 
 
 def main() -> None:
