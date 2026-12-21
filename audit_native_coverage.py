@@ -11,6 +11,10 @@ from pathlib import Path
 ALLOWED_TOPICS = {
     "ai_fundamentals", "dataset_governance", "training_evaluation",
     "language_tokenization", "software_engineering", "assistant_behavior",
+    "data_science", "math_science", "communication", "digital_safety",
+    "learning", "debugging", "ai_evaluation", "data_quality", "security",
+    "scientific_reasoning", "model_training", "responsible_ai", "python_basics",
+    "study_skills", "privacy", "model_evaluation",
 }
 
 
