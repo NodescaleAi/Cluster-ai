@@ -41,20 +41,20 @@
 | 73 | Tokenizer compatibility fixtures | **Implemented:** versioned JSON golden fixtures lock exact ASCII, Hindi and Hinglish UTF-8 token IDs and round-trip decoding; CI verification pending. |
 | 74 | Tokenizer performance baseline | **Implemented:** multilingual benchmark reports encode/decode bytes per second, runtime/platform metadata and round-trip status; timings are explicitly environment-specific. Focused tests added; CI verification pending. |
 | 75 | Context-window boundary tests | **Implemented:** model forward accepts exactly block_size and rejects overflow; generation crops attention context while preserving the original prompt in returned tokens. Focused tests added; CI pending. |
-| 76 | Attention mask correctness | Causal attention cannot read future tokens. |
-| 77 | Numerical stability checks | Finite logits/loss/gradients across supported test configurations. |
-| 78 | Initialization diagnostics | Parameter distributions and initialization assumptions reported. |
-| 79 | Parameter-count estimator | Estimator matches actual model parameter totals. |
-| 80 | Model serialization contract | Save/load preserves architecture and outputs within tolerance. |
-| 81 | Architecture configuration schema | Unsupported dimensions and head/layer combinations rejected. |
+| 76 | Attention mask correctness | **Implemented:** future-token perturbation tests verify causal isolation for every batch member; single-token attention and gradient behavior are covered. |
+| 77 | Numerical stability checks | **Implemented:** forward/loss/backward checks assert finite values across supported dropout settings, including boundary values. |
+| 78 | Initialization diagnostics | **Implemented:** initialization audit reports per-tensor distributions, finite status, and aggregate parameter counts; CI runs the audit. |
+| 79 | Parameter-count estimator | **Implemented:** parameter-count diagnostics are checked against actual module parameter totals. |
+| 80 | Model serialization contract | **Implemented:** checkpoint round-trip test restores weights and verifies identical inference outputs. |
+| 81 | Architecture configuration schema | **Implemented:** model constructor rejects invalid dimensions, incompatible head sizes, and invalid dropout settings. |
 
 ### Generation and inference
 
 | # | Milestone | Completion evidence |
 |---:|---|---|
-| 82 | Sampling distribution tests | Temperature and top-k edge cases validated. |
-| 83 | Repetition penalty contract | Penalty behavior covered with deterministic fixtures. |
-| 84 | Stop-sequence boundary tests | Stops work across token boundaries and at generation limits. |
+| 82 | Sampling distribution tests | **Implemented:** deterministic top-k=1 selection and generation option boundaries are tested. |
+| 83 | Repetition penalty contract | **Implemented:** deterministic fixtures verify repetition penalty changes repeated-token ranking as specified. |
+| 84 | Stop-sequence boundary tests | **Implemented:** deterministic stop-sequence tests cover prompt/generation boundaries, multi-token generated matches, absent stops, and the exact generation limit. |
 | 85 | Prompt length policy | Overlong prompts handled with documented truncation/rejection behavior. |
 | 86 | Batch inference API | Input/output shapes and independent sequence handling tested. |
 | 87 | Streaming generation interface | Incremental output API has cancellation and error tests. |
