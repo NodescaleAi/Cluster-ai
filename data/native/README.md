@@ -12,6 +12,17 @@
 - No training, redistribution, or public-release permission is asserted for v2. Project-owner rights decision and item-by-item review are required.
 - v2 is a candidate expansion, not a training-ready dataset. Do not bulk-approve it or merge it into the training corpus before review.
 
+## v3 multi-turn dialogue candidates
+- `cluster_native_v3_dialogue_candidates.jsonl`: 30 original AI-generated multi-turn dialogue drafts (10 English, 10 Hindi, 10 Hinglish).
+- Each record contains three user turns and three assistant turns, covering learning, debugging, data quality, software design, evaluation, privacy, and responsible AI.
+- All v3 records remain `pending_human_review`; AI-generated drafts are not human-authored, and no training or redistribution permission is asserted.
+
+## Dataset inventory
+- v1 seed set: 30 records.
+- v2 single-turn candidate set: 51 records.
+- v3 multi-turn candidate set: 30 records.
+- Total present: 111 records across three separately audited files. Only a dataset that independently passes the strict review and rights gates can be used for training.
+
 ## Review workflow
 Export a review sheet for the v2 candidate file:
 
