@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090d16"><meta name="description" content="Chat with the independently trained Cluster AI research model.">
+<title>Cluster AI — Chat</title><link rel="stylesheet" href="styles.css"></head>
+<body><div class="app-shell">
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="index.html"><span class="brand-mark">C</span><span>CLUSTER<span class="muted"> AI</span></span></a>
+<button class="new-chat" id="new-chat" type="button"><span>＋</span> New chat</button>
+<div class="side-caption">YOUR SPACE</div><div class="history-label">This session</div>
+<div class="sidebar-bottom"><div class="model-mini"><span class="model-dot"></span><span><b>Cluster AI</b><small>Independent model</small></span></div>
+<a class="repo-link" href="https://github.com/NodescaleAi/Cluster-ai" target="_blank" rel="noreferrer">GitHub repository ↗</a></div></aside>
+<main class="main"><header class="topbar"><button class="mobile-menu" id="mobile-menu" aria-label="Toggle menu">☰</button>
+<div class="top-title">Cluster AI <span class="model-tag">RESEARCH PREVIEW</span></div>
+<div class="connection" id="connection"><i></i><span>Checking model…</span></div></header>
+<section class="chat-area" id="chat-area"><div class="welcome" id="welcome">
+<div class="welcome-mark">C</div><p class="eyebrow">NODESCALEAI · EXPERIMENTAL ASSISTANT</p>
+<h1>What can I help<br><span>you explore?</span></h1>
+<p class="welcome-copy">Talk to the Cluster AI model running on your own checkpoint.</p>
+<div class="suggestions">
+<button class="suggestion" data-prompt="What is a language model?"><b>Learn something</b><span>What is a language model?</span></button>
+<button class="suggestion" data-prompt="Explain how a Transformer works."><b>Explore AI</b><span>Explain how a Transformer works.</span></button>
+<button class="suggestion" data-prompt="Namaste, tum kaise ho?"><b>Try Hindi</b><span>Namaste, tum kaise ho?</span></button></div></div>
+<div class="messages" id="messages" aria-live="polite"></div></section>
+<footer class="composer-wrap"><div class="research-note" id="research-note">Early research model — responses may be incomplete or nonsensical.</div>
+<form class="composer" id="chat-form"><textarea id="prompt" rows="1" maxlength="2000" placeholder="Message Cluster AI…" aria-label="Message Cluster AI"></textarea>
+<button class="send" id="send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+<div class="composer-foot"><span>Cluster AI generates from its own model weights.</span><span>Do not share private information.</span></div></footer></main></div>
+<script src="app.js"></script></body></html>
