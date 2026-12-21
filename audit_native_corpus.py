@@ -20,7 +20,7 @@ def normalized_text(record: dict) -> str:
     for message in record.get("messages", []):
         if isinstance(message, dict):
             parts.append(f"{str(message.get('role', '')).casefold()}: {str(message.get('content', '')).casefold()}")
-    return " ".join(re.findall(r"[^\\W_]+", " ".join(parts), flags=re.UNICODE))
+    return " ".join(re.findall(r"[^\W_]+", " ".join(parts), flags=re.UNICODE))
 
 
 def shingles(text: str, size: int = 3) -> set[tuple[str, ...]]:
