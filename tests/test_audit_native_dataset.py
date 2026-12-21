@@ -7,23 +7,31 @@ from audit_native_dataset import audit_file
 
 
 def item(index, language="en", status="pending_human_review"):
+    metadata = {
+        "dataset_id": "cluster-native-v1",
+        "example_id": f"native-{index}",
+        "source": "Original seed conversation authored specifically for the Cluster AI project",
+        "author": "Cluster AI synthetic test author",
+        "license": "Project-owned original fixture; training permitted",
+        "permission_basis": "created_by_contributor",
+        "review_status": status,
+        "language": language,
+        "topic_tags": ["ai_fundamentals"],
+        "topic_tag_status": "human_reviewed" if status == "approved" else "proposed_pending_human_review",
+        "review_checklist": {
+            "topic_tags": True, "correctness": True, "privacy": True,
+            "safety": True, "language_quality": True, "rights": True,
+        } if status == "approved" else {},
+    }
+    if status == "approved":
+        metadata["review_audit"] = {
+            "reviewer_alias": "project-owner",
+            "reviewed_at_utc": "2026-12-21T10:00:00Z",
+            "decision": "approve",
+            "decision_reason": "Reviewed the fixture and verified all required checks.",
+        }
     return {
-        "metadata": {
-            "dataset_id": "cluster-native-v1",
-            "example_id": f"native-{index}",
-            "source": "Original seed conversation authored specifically for the Cluster AI project",
-            "author": "Cluster AI synthetic test author",
-            "license": "Project-owned original fixture; training permitted",
-            "permission_basis": "created_by_contributor",
-            "review_status": status,
-            "language": language,
-            "topic_tags": ["ai_fundamentals"],
-            "topic_tag_status": "human_reviewed" if status == "approved" else "proposed_pending_human_review",
-            "review_checklist": {
-                "topic_tags": True, "correctness": True, "privacy": True,
-                "safety": True, "language_quality": True, "rights": True,
-            } if status == "approved" else {},
-        },
+        "metadata": metadata,
         "messages": [
             {"role": "user", "content": f"Question {index}?"},
             {"role": "assistant", "content": f"Answer {index}."},
@@ -68,6 +76,13 @@ class NativeAuditTests(unittest.TestCase):
         report = audit_file(self.write([row]))
         self.assertFalse(report["training_ready"])
         self.assertTrue(any("missing explicit review checks" in error for error in report["errors"]))
+
+    def test_approved_record_without_audit_trail_is_rejected(self):
+        row = item(1, status="approved")
+        del row["metadata"]["review_audit"]
+        report = audit_file(self.write([row]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("missing valid reviewer alias" in error for error in report["errors"]))
 
     def test_rejects_third_party_dataset_id_or_source(self):
         row = item(1)

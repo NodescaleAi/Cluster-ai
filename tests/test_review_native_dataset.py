@@ -32,72 +32,119 @@ class NativeReviewTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def _load_rows(self, sheet):
+        with sheet.open(encoding="utf-8-sig", newline="") as handle:
+            return list(csv.DictReader(handle))
+
+    def _write_rows(self, sheet, rows):
+        with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def _complete_approval(self, row):
+        row.update({
+            "decision": "approve",
+            "topic_tags_checked": "yes",
+            "correctness_checked": "yes",
+            "privacy_checked": "yes",
+            "safety_checked": "yes",
+            "language_checked": "yes",
+            "rights_confirmed": "yes",
+            "reviewer_alias": "project-owner",
+            "reviewed_at_utc": "2026-12-21T10:00:00Z",
+            "decision_reason": "Reviewed content and confirmed the required checks and rights basis.",
+        })
+
     def test_export_contains_all_records_and_blank_decisions(self):
         sheet = self.root / "review.csv"
         self.assertEqual(export_review_sheet(self.source, sheet), 2)
-        with sheet.open(encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
+        rows = self._load_rows(sheet)
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["decision"], "")
+        self.assertEqual(rows[0]["reviewer_alias"], "")
         self.assertIn("USER: Question?", rows[0]["conversation"])
 
-    def test_approval_requires_all_review_gates_and_complete_sheet(self):
+    def test_approval_requires_all_review_gates_and_writes_audit_trail(self):
         sheet = self.root / "review.csv"
         export_review_sheet(self.source, sheet)
-        with sheet.open(encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
-            fields = rows[0].keys()
+        rows = self._load_rows(sheet)
         for row in rows:
-            row.update({
-                "decision": "approve",
-                "topic_tags_checked": "yes",
-                "correctness_checked": "yes",
-                "privacy_checked": "yes",
-                "safety_checked": "yes",
-                "language_checked": "yes",
-                "rights_confirmed": "yes",
-            })
-        with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(fields))
-            writer.writeheader()
-            writer.writerows(rows)
+            self._complete_approval(row)
+        self._write_rows(sheet, rows)
+
         output = self.root / "reviewed.jsonl"
         self.assertEqual(apply_review_sheet(self.source, sheet, output), 2)
         result = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
         self.assertTrue(all(x["metadata"]["review_status"] == "approved" for x in result))
         self.assertTrue(all(x["metadata"]["topic_tag_status"] == "human_reviewed" for x in result))
+        audit = result[0]["metadata"]["review_audit"]
+        self.assertEqual(audit["reviewer_alias"], "project-owner")
+        self.assertEqual(audit["reviewed_at_utc"], "2026-12-21T10:00:00Z")
+        self.assertEqual(audit["decision"], "approve")
 
     def test_approval_without_rights_confirmation_is_rejected(self):
         sheet = self.root / "review.csv"
         export_review_sheet(self.source, sheet)
-        with sheet.open(encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
-            fields = rows[0].keys()
+        rows = self._load_rows(sheet)
         for row in rows:
-            row.update({"decision": "approve", "topic_tags_checked": "yes", "correctness_checked": "yes",
-                        "privacy_checked": "yes", "safety_checked": "yes",
-                        "language_checked": "yes", "rights_confirmed": "no"})
-        with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(fields))
-            writer.writeheader()
-            writer.writerows(rows)
+            self._complete_approval(row)
+            row["rights_confirmed"] = "no"
+        self._write_rows(sheet, rows)
         with self.assertRaisesRegex(ValueError, "rights_confirmed"):
             apply_review_sheet(self.source, sheet, self.root / "out.jsonl")
 
     def test_missing_review_row_is_rejected(self):
         sheet = self.root / "review.csv"
         export_review_sheet(self.source, sheet)
-        with sheet.open(encoding="utf-8-sig", newline="") as handle:
-            rows = list(csv.DictReader(handle))
-            fields = rows[0].keys()
-        rows = rows[:1]
+        rows = self._load_rows(sheet)[:1]
         rows[0]["decision"] = "reject"
-        with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(fields))
-            writer.writeheader()
-            writer.writerows(rows)
+        rows[0]["reviewer_alias"] = "project-owner"
+        rows[0]["reviewed_at_utc"] = "2026-12-21T10:00:00Z"
+        rows[0]["decision_reason"] = "Rejected after review."
+        self._write_rows(sheet, rows)
         with self.assertRaisesRegex(ValueError, "Every example"):
             apply_review_sheet(self.source, sheet, self.root / "out.jsonl")
+
+    def test_approval_requires_reviewer_identity_and_reason(self):
+        sheet = self.root / "review.csv"
+        export_review_sheet(self.source, sheet)
+        rows = self._load_rows(sheet)
+        for row in rows:
+            self._complete_approval(row)
+        rows[0]["reviewer_alias"] = ""
+        self._write_rows(sheet, rows)
+        with self.assertRaisesRegex(ValueError, "reviewer_alias is required"):
+            apply_review_sheet(self.source, sheet, self.root / "out.jsonl")
+
+    def test_timestamp_must_be_timezone_aware_utc(self):
+        sheet = self.root / "review.csv"
+        export_review_sheet(self.source, sheet)
+        rows = self._load_rows(sheet)
+        for row in rows:
+            self._complete_approval(row)
+        rows[0]["reviewed_at_utc"] = "2026-12-21T10:00:00"
+        self._write_rows(sheet, rows)
+        with self.assertRaisesRegex(ValueError, "UTC timezone"):
+            apply_review_sheet(self.source, sheet, self.root / "out.jsonl")
+
+    def test_rejections_also_require_a_reason_and_auditor(self):
+        sheet = self.root / "review.csv"
+        export_review_sheet(self.source, sheet)
+        rows = self._load_rows(sheet)
+        for row in rows:
+            row.update({
+                "decision": "reject",
+                "reviewer_alias": "project-owner",
+                "reviewed_at_utc": "2026-12-21T10:00:00Z",
+                "decision_reason": "Rejected: source rights not established.",
+            })
+        self._write_rows(sheet, rows)
+        output = self.root / "reviewed.jsonl"
+        self.assertEqual(apply_review_sheet(self.source, sheet, output), 0)
+        result = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(all(x["metadata"]["review_status"] == "rejected" for x in result))
+        self.assertTrue(all(x["metadata"]["review_audit"]["decision"] == "reject" for x in result))
 
 
 if __name__ == "__main__":
