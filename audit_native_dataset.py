@@ -14,6 +14,7 @@ NATIVE_DATASET_ID = "cluster-native-v1"
 NATIVE_SOURCE_PREFIXES = (
     "Original seed conversation authored specifically for the Cluster AI project",
     "Original contributor-authored content submitted specifically for Cluster AI",
+    "AI-generated original draft created specifically for the Cluster AI project; requires project-owner review",
 )
 REQUIRED_REVIEW_CHECKS = ("topic_tags", "correctness", "privacy", "safety", "language_quality", "rights")
 ALLOWED_PERMISSION_BASES = {
@@ -22,6 +23,7 @@ ALLOWED_PERMISSION_BASES = {
     "license_permits_training",
     "written_permission",
     "explicit_informed_consent",
+    "ai_generated_original_draft",
 }
 UNRESOLVED_RIGHTS_MARKERS = ("pending", "undecided", "decision required", "not yet determined")
 
@@ -80,7 +82,7 @@ def audit_file(path: Path) -> dict:
         if not isinstance(metadata, dict):
             errors.append(f"line {line_number}: metadata must be an object")
             continue
-        if metadata.get("dataset_id") != NATIVE_DATASET_ID:
+        if metadata.get("dataset_id") not in {NATIVE_DATASET_ID, "cluster-native-v2-candidates"}:
             errors.append(f"line {line_number}: unexpected dataset_id")
         source = metadata.get("source", "")
         if not isinstance(source, str) or not source.startswith(NATIVE_SOURCE_PREFIXES):
