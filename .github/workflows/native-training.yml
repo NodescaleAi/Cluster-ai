@@ -1,6 +1,10 @@
 name: Native-only Cluster AI training
 
 on:
+  # Run the gated 100-step experiment when this workflow definition is deliberately updated.
+  push:
+    paths:
+      - ".github/workflows/native-training.yml"
   workflow_dispatch:
     inputs:
       max_steps:
@@ -50,9 +54,10 @@ jobs:
 
       - name: Train from random initialization
         run: |
+          STEPS="${{ inputs.max_steps || '100' }}"
           python train.py \
             --config configs/native_cpu.json \
-            --max-steps "${{ inputs.max_steps }}"
+            --max-steps "$STEPS"
 
       - name: Upload native training artifacts
         uses: actions/upload-artifact@v4
