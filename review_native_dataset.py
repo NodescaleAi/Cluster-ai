@@ -11,7 +11,7 @@ FIELDS = [
     "example_id", "language", "conversation", "proposed_topics", "decision",
     "topic_tags_checked", "correctness_checked", "privacy_checked", "safety_checked",
     "language_checked", "rights_confirmed", "reviewer_alias", "reviewed_at_utc",
-    "decision_reason", "reviewer_notes", "rights_basis", "rights_evidence_ref",
+    "decision_reason", "reviewer_notes", "rights_independently_verified", "rights_basis", "rights_evidence_ref",
     "rights_scope", "rights_reviewer_alias", "rights_reviewed_at_utc",
 ]
 YES = {"yes", "y", "true"}
@@ -77,6 +77,7 @@ def export_review_sheet(source: Path, destination: Path) -> int:
                 "reviewed_at_utc": "",
                 "decision_reason": "",
                 "reviewer_notes": "",
+                "rights_independently_verified": "",
                 "rights_basis": "",
                 "rights_evidence_ref": "",
                 "rights_scope": "",
@@ -123,6 +124,8 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
             metadata = by_id[example_id]["metadata"]
             if metadata.get("permission_basis") == "ai_generated_original_draft":
                 if decision == "approve":
+                    if row.get("rights_independently_verified", "").strip().lower() not in YES:
+                        raise ValueError(f"row {row_no}: rights_independently_verified must be yes after checking the cited evidence and intended use")
                     rights_basis = row.get("rights_basis", "").strip()
                     if rights_basis not in {"created_by_contributor", "public_domain", "license_permits_training", "written_permission", "explicit_informed_consent"}:
                         raise ValueError(f"row {row_no}: rights_basis must identify a documented non-AI rights basis")
@@ -133,7 +136,7 @@ def apply_review_sheet(source: Path, sheet: Path, destination: Path) -> int:
                         raise ValueError(f"row {row_no}: AI-generated candidate approval requires rights_evidence_ref, rights_scope, and rights_reviewer_alias")
                     rights_reviewed_at = _parse_utc_timestamp(row.get("rights_reviewed_at_utc", ""), row_no)
                     rights_review = {
-                        "status": "evidence_recorded_pending_independent_verification",
+                        "status": "cleared_by_human_declaration",
                         "basis": rights_basis,
                         "evidence_reference": evidence_ref,
                         "permitted_scope": scope,
