@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from validate_conversation_dataset import validate_record
@@ -22,12 +23,7 @@ ALLOWED_PERMISSION_BASES = {
     "written_permission",
     "explicit_informed_consent",
 }
-UNRESOLVED_RIGHTS_MARKERS = (
-    "pending",
-    "undecided",
-    "decision required",
-    "not yet determined",
-)
+UNRESOLVED_RIGHTS_MARKERS = ("pending", "undecided", "decision required", "not yet determined")
 
 
 def _has_unresolved_rights_decision(license_value: object) -> bool:
@@ -35,6 +31,27 @@ def _has_unresolved_rights_decision(license_value: object) -> bool:
         return True
     normalized = license_value.casefold()
     return any(marker in normalized for marker in UNRESOLVED_RIGHTS_MARKERS)
+
+
+def _valid_review_audit(value: object) -> bool:
+    if not isinstance(value, dict):
+        return False
+    alias = value.get("reviewer_alias")
+    reason = value.get("decision_reason")
+    timestamp = value.get("reviewed_at_utc")
+    if not isinstance(alias, str) or not alias.strip():
+        return False
+    if not isinstance(reason, str) or not reason.strip():
+        return False
+    if value.get("decision") != "approve":
+        return False
+    if not isinstance(timestamp, str) or not timestamp.strip():
+        return False
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
 
 
 def audit_file(path: Path) -> dict:
@@ -99,9 +116,7 @@ def audit_file(path: Path) -> dict:
         statuses[status] += 1
         if status == "approved":
             if _has_unresolved_rights_decision(license_value):
-                errors.append(
-                    f"line {line_number}: approved record has an unresolved license/rights decision"
-                )
+                errors.append(f"line {line_number}: approved record has an unresolved license/rights decision")
             checklist = metadata.get("review_checklist", {})
             if not isinstance(checklist, dict):
                 checklist = {}
@@ -109,6 +124,11 @@ def audit_file(path: Path) -> dict:
             if missing:
                 errors.append(
                     f"line {line_number}: approved record missing explicit review checks: {', '.join(missing)}"
+                )
+            if not _valid_review_audit(metadata.get("review_audit")):
+                errors.append(
+                    f"line {line_number}: approved record missing valid reviewer alias, UTC timestamp, "
+                    "approval decision, or decision reason"
                 )
             tags = metadata.get("topic_tags")
             if not isinstance(tags, list) or not any(isinstance(tag, str) and tag.strip() for tag in tags):
@@ -138,9 +158,10 @@ def audit_file(path: Path) -> dict:
         "passed": total > 0 and not errors,
         "training_ready": total > 0 and not errors and pending == 0 and unresolved_rights_records == 0,
         "note": (
-            "Training readiness requires explicit human review checklist evidence, reviewed topic tags, "
-            "no pending or rejected records, and a resolved license/rights decision for every record. "
-            "Declared metadata is not independent legal verification."
+            "Training readiness requires explicit human review checklist evidence, a reviewer alias, "
+            "UTC decision timestamp and reason, reviewed topic tags, no pending or rejected records, "
+            "and a resolved license/rights decision for every record. Declared metadata is not independent "
+            "legal verification."
         ),
     }
 
