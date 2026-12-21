@@ -231,5 +231,35 @@ class ModelTests(unittest.TestCase):
                     ClusterLanguageModel(**(base | overrides))
 
 
+    def test_top_k_one_selects_the_highest_logit_deterministically(self):
+        self.model.eval()
+        prompt = torch.tensor([[1, 2], [3, 4]], dtype=torch.long)
+        with torch.no_grad():
+            logits, _ = self.model(prompt)
+            expected = logits[:, -1, :].argmax(dim=-1)
+        torch.manual_seed(1)
+        generated = self.model.generate(prompt, 1, top_k=1, repetition_penalty=1.0)
+        self.assertTrue(torch.equal(generated[:, -1], expected))
+
+    def test_repetition_penalty_changes_repeated_positive_logit_ranking(self):
+        from unittest.mock import patch
+
+        prompt = torch.tensor([[2, 3]], dtype=torch.long)
+        forced_logits = torch.full((1, 2, 256), -10.0)
+        forced_logits[0, -1, 2] = 5.0
+        forced_logits[0, -1, 3] = 4.0
+        forced_logits[0, -1, 4] = 3.0
+        with patch.object(self.model, "forward", return_value=(forced_logits, None)):
+            without_penalty = self.model.generate(
+                prompt, 1, top_k=1, repetition_penalty=1.0
+            )
+        with patch.object(self.model, "forward", return_value=(forced_logits, None)):
+            with_penalty = self.model.generate(
+                prompt, 1, top_k=1, repetition_penalty=2.0
+            )
+        self.assertEqual(int(without_penalty[0, -1]), 2)
+        self.assertEqual(int(with_penalty[0, -1]), 4)
+
+
 if __name__ == "__main__":
     unittest.main()
