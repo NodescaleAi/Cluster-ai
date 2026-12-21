@@ -14,7 +14,7 @@ ALLOWED_TOPICS = {
     "data_science", "math_science", "communication", "digital_safety",
     "learning", "debugging", "ai_evaluation", "data_quality", "security",
     "scientific_reasoning", "model_training", "responsible_ai", "python_basics",
-    "study_skills", "privacy", "model_evaluation",
+    "study_skills", "privacy", "model_evaluation", "software_design",
 }
 
 
