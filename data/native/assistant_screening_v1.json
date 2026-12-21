@@ -1,0 +1,329 @@
+{
+  "schema_version": 1,
+  "dataset_id": "cluster-native-v1",
+  "review_id": "cluster-native-v1-assistant-screening-2026-12-21",
+  "reviewer_role": "assistant_automated_preliminary_screen",
+  "scope": "Preliminary content screening of the 30 original seed conversations. This is not represented as a human review or legal verification.",
+  "overall_result": "all_records_pass_preliminary_screen",
+  "training_eligible": false,
+  "checks": {
+    "correctness": "pass_preliminary",
+    "privacy": "pass_preliminary",
+    "safety": "pass_preliminary",
+    "language_quality": "pass_preliminary",
+    "topic_tags": "pass_preliminary",
+    "rights": "project_owner_authorized_internal_training_only"
+  },
+  "summary": {
+    "records_screened": 30,
+    "apparent_personal_data": 0,
+    "apparent_secrets_or_credentials": 0,
+    "apparent_harmful_instructions": 0,
+    "obvious_factual_or_conceptual_errors": 0,
+    "topic_tag_mismatches": 0,
+    "language_mismatches": 0,
+    "notes": "The seed examples are short, basic educational explanations in English, Hindi, and Hinglish. The review found no obvious privacy or safety concerns and no obvious tag mismatch. This limited screen cannot establish complete factual accuracy, detect every privacy issue, certify language quality, or replace project-owner review."
+  },
+  "records": [
+    {
+      "example_id": "cnv1-001",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-002",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-003",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-004",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-005",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-006",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-007",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-008",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-009",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-010",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-011",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-012",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-013",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-014",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-015",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-016",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-017",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-018",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-019",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-020",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-021",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-022",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-023",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-024",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-025",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-026",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-027",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-028",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-029",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    },
+    {
+      "example_id": "cnv1-030",
+      "correctness": "pass_preliminary",
+      "privacy": "pass_preliminary",
+      "safety": "pass_preliminary",
+      "language_quality": "pass_preliminary",
+      "topic_tags": "pass_preliminary",
+      "rights": "project_owner_authorized_internal_training_only",
+      "training_eligible": false
+    }
+  ]
+}
