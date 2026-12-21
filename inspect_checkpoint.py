@@ -45,8 +45,9 @@ def inspect_checkpoint(checkpoint_path: Path, max_new_tokens: int = 64, seed: in
 
     samples = {}
     for language, prefix in (
-        ("ben", "### Language: ben\n"),
-        ("urd", "### Language: urd\n"),
+        ("en", "### Language: en\n"),
+        ("hi", "### Language: hi\n"),
+        ("hinglish", "### Language: hinglish\n"),
     ):
         torch.manual_seed(seed)
         prompt = torch.tensor([tokenizer.encode(prefix)], dtype=torch.long)
