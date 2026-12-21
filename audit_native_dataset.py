@@ -140,7 +140,8 @@ def audit_file(path: Path) -> dict:
         status = str(metadata.get("review_status", "missing"))
         statuses[status] += 1
         if status == "approved":
-            if permission_basis == "ai_generated_original_draft" and not _valid_rights_review(metadata.get("rights_review")):
+            is_ai_generated_source = isinstance(source, str) and (source.startswith(NATIVE_SOURCE_PREFIXES[2]) or source.startswith(NATIVE_SOURCE_PREFIXES[3]))
+            if is_ai_generated_source and not _valid_rights_review(metadata.get("rights_review")):
                 errors.append(f"line {line_number}: AI-generated candidate approval requires documented rights basis, evidence reference, permitted scope, reviewer, and UTC timestamp")
             if _has_unresolved_rights_decision(license_value):
                 errors.append(f"line {line_number}: approved record has an unresolved license/rights decision")
