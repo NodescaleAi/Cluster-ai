@@ -15,6 +15,7 @@ NATIVE_SOURCE_PREFIXES = (
     "Original seed conversation authored specifically for the Cluster AI project",
     "Original contributor-authored content submitted specifically for Cluster AI",
     "AI-generated original draft created specifically for the Cluster AI project; requires project-owner review",
+    "AI-generated original multi-turn dialogue draft created specifically for the Cluster AI project; requires project-owner review",
 )
 REQUIRED_REVIEW_CHECKS = ("topic_tags", "correctness", "privacy", "safety", "language_quality", "rights")
 ALLOWED_PERMISSION_BASES = {
