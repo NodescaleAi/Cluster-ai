@@ -36,7 +36,7 @@ class DemoEvaluationTests(unittest.TestCase):
 
     def test_diagnose_answer_flags_unicode_and_role_marker_leaks(self):
         from demo_evaluate import diagnose_answer
-        result = diagnose_answer("hello \\ufffd ### User:")
+        result = diagnose_answer("hello \ufffd ### User:")
         self.assertEqual(result["replacement_character_count"], 1)
         self.assertIn("conversation_marker_leak", result["flags"])
         self.assertIn("unicode_replacement_character", result["flags"])
