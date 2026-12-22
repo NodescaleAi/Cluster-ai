@@ -9,6 +9,7 @@ from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from chat import generate_reply
+from cluster_ai.research import deep_search
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
@@ -74,7 +75,7 @@ def make_handler(engine: ChatEngine):
                 self.path = "/index.html"
             super().do_GET()
         def do_POST(self):
-            if self.path != "/api/chat":
+            if self.path not in {"/api/chat", "/api/research"}:
                 self._json(404, {"error": "Not found"})
                 return
             try:
@@ -82,6 +83,27 @@ def make_handler(engine: ChatEngine):
                 if length < 1 or length > MAX_BODY_BYTES:
                     raise ValueError("Request body is empty or too large.")
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                if self.path == "/api/research":
+                    query = payload.get("query") if isinstance(payload, dict) else None
+                    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+                        raise ValueError("query must contain 1–500 characters.")
+                    sources = deep_search(query)
+                    if not sources:
+                        self._json(502, {"error": "No search results were returned. Try a more specific query."})
+                        return
+                    context = "\\n".join(
+                        "[{}] {} ({})\\n{}\\n{}".format(
+                            i + 1, item["title"], item["domain"], item["snippet"], item["url"]
+                        ) for i, item in enumerate(sources)
+                    )
+                    messages = [
+                        {"role": "system", "content": "Answer using the web research notes below. Distinguish facts from uncertainty. Do not invent details or citations. Cite sources as [1], [2], etc. If the notes do not answer something, say so.\\n\\n" + context},
+                        {"role": "user", "content": query.strip()},
+                    ]
+                    answer = engine.reply(messages)
+                    self._json(200, {"reply": answer, "sources": sources, "stage": engine.stage,
+                                     "notice": "Search preview: verify important claims against linked sources."})
+                    return
                 messages = validate_messages(payload)
                 answer = engine.reply(messages)
                 self._json(200, {"reply": answer, "stage": engine.stage,
