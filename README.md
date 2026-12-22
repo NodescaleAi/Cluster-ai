@@ -406,7 +406,7 @@ The GitHub Actions test workflow checks the repository's engineering paths, incl
 - Native tokenizer integrity
 - Native dataset audit and review-pack integrity
 
-**Latest verified result:** CI run [#512](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51027976976) passed, including the byte-safe sampling regression tests. The multilingual generation-diagnostics v2 changes are newer and await their own CI result.
+**Latest verified result:** CI run [#517](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51028682273) passed, including the byte-safe sampling tests and multilingual generation-diagnostics v2 tests.
 
 CI validates code execution in the GitHub runner environment. It does not mean the native training workflow ran, a checkpoint was trained on the native dataset, or the model is a capable assistant.
 
