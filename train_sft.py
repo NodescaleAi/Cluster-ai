@@ -75,7 +75,16 @@ def make_windows(records: list[dict], tokenizer: ByteTokenizer, block_size: int)
 
 
 def load_records(path: Path) -> list[dict]:
+    from audit_native_dataset import audit_file
     from validate_conversation_dataset import validate_record
+
+    audit = audit_file(path)
+    if not audit["passed"] or not audit["training_ready"]:
+        details = "; ".join(audit["errors"][:5])
+        raise ValueError(
+            f"SFT dataset {path} is not approved and rights-cleared for training. "
+            + details
+        )
 
     records = []
     seen = set()
