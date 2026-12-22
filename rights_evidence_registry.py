@@ -204,7 +204,7 @@ def main() -> None:
     audit = sub.add_parser("audit", help="Check registry consistency and optional release scope")
     audit.add_argument("--dataset", type=Path, required=True)
     audit.add_argument("--registry", type=Path, required=True)
-    audit.add_argument("--require-scope", choices=("internal_training", "public_distribution"))
+    audit.add_argument("--require-scope", choices=("internal_training", "public_dataset_distribution", "model_weights_distribution", "public_distribution"))
     args = parser.parse_args()
     try:
         if args.command == "init":
