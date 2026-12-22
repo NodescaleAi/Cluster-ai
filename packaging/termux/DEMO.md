@@ -24,7 +24,7 @@ python -m pip install -r requirements.txt
 
 Open the successful training run:
 
-https://github.com/NodescaleAi/Cluster-ai/actions/runs/51023147945
+https://github.com/NodescaleAi/Cluster-ai/actions/runs/51025058728
 
 Sign in to GitHub if asked, open **Artifacts**, and download `cluster-ai-native-training`. Extract the ZIP into a temporary folder on the phone.
 
