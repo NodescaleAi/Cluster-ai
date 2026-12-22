@@ -125,8 +125,8 @@ def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") 
 
 def _rename_noreplace(source: Path, destination: Path) -> None:
     """Atomically publish source without replacing an existing destination."""
-    if not sys.platform.startswith("linux"):
-        raise NotImplementedError("Atomic no-replace rename requires Linux.")
+    if not (sys.platform.startswith("linux") or sys.platform == "android"):
+        raise NotImplementedError("Atomic no-replace rename requires Linux or Android.")
 
     syscall_numbers = {
         "aarch64": 276,
