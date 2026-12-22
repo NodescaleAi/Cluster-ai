@@ -56,11 +56,16 @@ class NativeAuditTests(unittest.TestCase):
         self.assertEqual(report["total_records"], 2)
         self.assertEqual(report["language_counts"], {"en": 1, "hi": 1})
         self.assertEqual(report["unresolved_rights_records"], 1)
+        self.assertEqual(report["training_eligible_records"], 0)
+        self.assertEqual(report["training_ineligible_records"], 2)
         self.assertEqual(report["license_counts"][row["metadata"]["license"]], 1)
 
     def test_approved_native_data_is_training_ready_at_audit_level(self):
         report = audit_file(self.write([item(1, status="approved")]))
         self.assertTrue(report["training_ready"])
+        self.assertEqual(report["training_eligible_records"], 1)
+        self.assertEqual(report["training_ineligible_records"], 0)
+        self.assertEqual(report["training_eligible_example_ids"], ["native-1"])
 
     def test_approved_record_with_pending_license_is_rejected(self):
         row = item(1, status="approved")
@@ -207,6 +212,9 @@ class NativeAuditTests(unittest.TestCase):
         self.assertEqual(report["content_review_status_counts"], {"approved": 1})
         self.assertEqual(report["review_status_counts"], {"pending_human_review": 1})
         self.assertEqual(report["unresolved_rights_records"], 1)
+        self.assertEqual(report["training_eligible_records"], 0)
+        self.assertEqual(report["training_ineligible_records"], 1)
+        self.assertIn("overall_review_not_approved", report["training_ineligible_details"][0]["blockers"])
 
     def test_content_approval_requires_separate_rights_gate(self):
         row = item(78)
