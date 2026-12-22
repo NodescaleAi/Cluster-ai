@@ -82,6 +82,26 @@ jobs:
             --max-new-tokens 48 \
             --output artifacts/native_pretrain/checkpoint_report.json
 
+      - name: Prepare audited conversation-level SFT splits
+        run: |
+          python prepare_sft_splits.py \
+            --input data/native/cluster_native_v1.jsonl \
+            --train-output artifacts/native_sft/train.jsonl \
+            --validation-output artifacts/native_sft/validation.jsonl \
+            --manifest artifacts/native_sft/split_manifest.json \
+            --seed 42 \
+            --validation-fraction 0.2
+
+      - name: Fine-tune assistant responses from native checkpoint
+        run: |
+          python train_sft.py \
+            --init-checkpoint artifacts/native_pretrain/cluster_ai_best.pt \
+            --train artifacts/native_sft/train.jsonl \
+            --validation artifacts/native_sft/validation.jsonl \
+            --config configs/sft_cpu.json \
+            --output-dir artifacts/native_sft/model \
+            --cpu
+
       - name: Upload native training artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -96,3 +116,8 @@ jobs:
             artifacts/native_pretrain/cluster_ai_best.pt
             artifacts/native_pretrain/metrics.csv
             artifacts/native_pretrain/checkpoint_report.json
+            artifacts/native_sft/split_manifest.json
+            artifacts/native_sft/model/cluster_ai_sft.pt
+            artifacts/native_sft/model/cluster_ai_sft_best.pt
+            artifacts/native_sft/model/sft_metrics.csv
+            artifacts/native_sft/model/sft_report.json
