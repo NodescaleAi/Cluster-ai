@@ -55,7 +55,7 @@ def build_prompt(messages, tokenizer, block_size):
 
 
 def generate_reply(model, tokenizer, messages, device, max_new_tokens=512,
-                   temperature=0.8, top_k=40):
+                   temperature=0.8, top_k=40, repetition_penalty=1.0):
     """Generate one assistant turn from model weights, stopping at conversation markers."""
     input_ids = build_prompt(messages, tokenizer, model.block_size)
     context = torch.tensor([input_ids], dtype=torch.long, device=device)
@@ -70,7 +70,7 @@ def generate_reply(model, tokenizer, messages, device, max_new_tokens=512,
             max_new_tokens=max_new_tokens,
             temperature=temperature,
             top_k=top_k,
-            repetition_penalty=1.08,
+            repetition_penalty=repetition_penalty,
             stop_sequences=stop_sequences,
         )[0].tolist()
     generated_ids = output[len(input_ids):]
@@ -86,6 +86,8 @@ def main() -> None:
     )
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=40)
+    parser.add_argument("--repetition-penalty", type=float, default=1.0,
+                        help="Optional token penalty; keep at 1.0 for the UTF-8 byte tokenizer.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cpu", action="store_true", help="Force CPU inference.")
     args = parser.parse_args()
@@ -96,6 +98,8 @@ def main() -> None:
         parser.error("--temperature must be greater than zero.")
     if args.top_k < 1:
         parser.error("--top-k must be at least 1.")
+    if not torch.isfinite(torch.tensor(args.repetition_penalty)) or args.repetition_penalty < 1.0:
+        parser.error("--repetition-penalty must be finite and at least 1.0.")
 
     checkpoint_path = Path(args.checkpoint)
     if not checkpoint_path.is_file():
@@ -141,6 +145,7 @@ def main() -> None:
             max_new_tokens=args.max_new_tokens,
             temperature=args.temperature,
             top_k=args.top_k,
+            repetition_penalty=args.repetition_penalty,
         )
         print(f"Cluster AI: {response}")
         if response:
