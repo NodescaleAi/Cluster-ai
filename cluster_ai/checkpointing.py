@@ -1,7 +1,10 @@
 """Checkpoint integrity helpers for safe, atomic model persistence."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
+import platform
+import sys
 import json
 import os
 import pickle
@@ -120,6 +123,43 @@ def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") 
     return validate_checkpoint_payload(checkpoint)
 
 
+def _rename_noreplace(source: Path, destination: Path) -> None:
+    """Atomically publish source without replacing an existing destination."""
+    if not sys.platform.startswith("linux"):
+        raise NotImplementedError("Atomic no-replace rename requires Linux.")
+
+    syscall_numbers = {
+        "aarch64": 276,
+        "arm64": 276,
+        "x86_64": 316,
+        "amd64": 316,
+        "armv7l": 382,
+        "i386": 353,
+        "i686": 353,
+    }
+    machine = platform.machine().lower()
+    syscall_number = syscall_numbers.get(machine)
+    if syscall_number is None:
+        raise NotImplementedError(
+            f"renameat2 syscall number is unknown for {machine!r}."
+        )
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    syscall = libc.syscall
+    syscall.restype = ctypes.c_long
+    result = syscall(
+        ctypes.c_long(syscall_number),
+        ctypes.c_int(-100),  # AT_FDCWD
+        ctypes.c_char_p(os.fsencode(source)),
+        ctypes.c_int(-100),  # AT_FDCWD
+        ctypes.c_char_p(os.fsencode(destination)),
+        ctypes.c_uint(1),  # RENAME_NOREPLACE
+    )
+    if result != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), str(destination))
+
+
 def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool = False) -> Path:
     """Write a checkpoint atomically; never replace an existing file unless opted in."""
     path = Path(destination)
@@ -136,8 +176,7 @@ def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool
         if overwrite:
             os.replace(temporary_path, path)
         else:
-            os.link(temporary_path, path)
-            temporary_path.unlink()
+            _rename_noreplace(temporary_path, path)
     finally:
         temporary_path.unlink(missing_ok=True)
     return path
