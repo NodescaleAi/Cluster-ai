@@ -241,6 +241,18 @@ class ModelTests(unittest.TestCase):
         generated = self.model.generate(prompt, 1, top_k=1, repetition_penalty=1.0)
         self.assertTrue(torch.equal(generated[:, -1], expected))
 
+    def test_default_generation_does_not_penalize_repeated_byte_ids(self):
+        from unittest.mock import patch
+
+        prompt = torch.tensor([[2, 3]], dtype=torch.long)
+        forced_logits = torch.full((1, 2, 256), -10.0)
+        forced_logits[0, -1, 2] = 4.5
+        forced_logits[0, -1, 3] = 4.4
+        forced_logits[0, -1, 4] = 4.3
+        with patch.object(self.model, "forward", return_value=(forced_logits, None)):
+            generated = self.model.generate(prompt, 1, top_k=1)
+        self.assertEqual(int(generated[0, -1]), 2)
+
     def test_repetition_penalty_changes_repeated_positive_logit_ranking(self):
         from unittest.mock import patch
 
