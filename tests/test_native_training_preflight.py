@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from native_training_preflight import run_preflight
+from rights_evidence_registry import build_registry
 
 
 def record(item_id, status="approved"):
@@ -50,13 +51,34 @@ class NativeTrainingPreflightTests(unittest.TestCase):
             "data_manifest_path": "artifacts/native_corpus_manifest.json",
             "max_steps": 100,
         }), encoding="utf-8")
-        return dataset, config
+        rights_registry = root / "rights_registry.json"
+        registry = build_registry(dataset)
+        if status == "approved":
+            for entry in registry["records"]:
+                entry["rights_state"] = "cleared_internal_training"
+                entry["evidence"] = [{
+                    "evidence_id": "fixture-evidence-1",
+                    "type": "original_source",
+                    "reference": "fixture://original-source",
+                }]
+                entry["permitted_scopes"] = ["internal_training"]
+                entry["review"] = {
+                    "reviewer_name": "Independent Fixture Reviewer",
+                    "reviewer_role": "Licensing reviewer",
+                    "reviewer_relationship": "independent",
+                    "reviewed_at_utc": "2026-12-22T10:00:00Z",
+                    "decision": "approve",
+                    "rationale": "Synthetic test fixture only.",
+                    "evidence_references_reviewed": ["fixture-evidence-1"],
+                }
+        rights_registry.write_text(json.dumps(registry), encoding="utf-8")
+        return dataset, config, rights_registry
 
     def test_pending_dataset_blocks_training(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            dataset, config = self.write_inputs(root, "pending_human_review")
-            report = run_preflight(dataset, config)
+            dataset, config, rights_registry = self.write_inputs(root, "pending_human_review")
+            report = run_preflight(dataset, config, rights_registry)
             self.assertFalse(report["training_ready"])
             self.assertEqual(report["status"], "blocked")
             self.assertTrue(any("pending or unapproved" in item for item in report["blockers"]))
