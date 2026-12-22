@@ -157,6 +157,7 @@ The page uses lightweight CSS-only motion, responsive layout, and a `prefers-red
 | `native_training_preflight.py` | Read-only training-readiness check |
 | `audit_training_run.py` | Training-run artifact integrity audit |
 | `evaluate.py` | Held-out text evaluation |
+| `demo_evaluate.py` | Multilingual generation diagnostics and human-review report |
 | `compare_evaluations.py` | Compatible evaluation report comparison |
 
 ## Quick start
@@ -320,6 +321,21 @@ python evaluate.py \
   --output artifacts/evaluation.json
 ```
 
+### Run multilingual generation diagnostics
+
+The demo evaluator runs the same fixed prompt set with deterministic per-prompt seeds and records empty outputs, possible Unicode replacement characters, leaked conversation markers, repeated character n-grams, and per-language summaries. It creates explicit pending human-review fields for correctness, helpfulness, language quality, and safety; automated flags are not quality judgments.
+
+```bash
+python demo_evaluate.py \
+  --checkpoint artifacts/native_sft/model/cluster_ai_sft_best.pt \
+  --prompts data/evaluation/demo_prompts_v1.jsonl \
+  --output artifacts/generation_quality_v2.json \
+  --max-new-tokens 96 --temperature 0.8 --top-k 40 \
+  --repetition-penalty 1.0 --seed 42 --cpu
+```
+
+To compare decoding settings fairly, run this command again with the same checkpoint, prompt file, seed, and all settings except the one being tested, using a different output path. The report records the settings. The current nine prompts are smoke tests only, not a validated benchmark.
+
 ### Compare two compatible reports
 
 ```bash
@@ -390,7 +406,7 @@ The GitHub Actions test workflow checks the repository's engineering paths, incl
 - Native tokenizer integrity
 - Native dataset audit and review-pack integrity
 
-**Latest verified result at this milestone:** CI run [#504](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51025118892) completed successfully before the byte-level sampling changes; the new sampling regression tests are being verified in a subsequent run.
+**Latest verified result:** CI run [#512](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51027976976) passed, including the byte-safe sampling regression tests. The multilingual generation-diagnostics v2 changes are newer and await their own CI result.
 
 CI validates code execution in the GitHub runner environment. It does not mean the native training workflow ran, a checkpoint was trained on the native dataset, or the model is a capable assistant.
 
