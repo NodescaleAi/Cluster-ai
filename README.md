@@ -212,6 +212,12 @@ The current seed dataset is:
 
 It contains 30 short examples in English, Hindi, and Hinglish. This is a bootstrap dataset for pipeline engineering—not a sufficient language-model corpus.
 
+### v4 multilingual dialogue candidates
+
+The v4 candidate pack adds nine AI-generated, three-exchange drafts: three English, three Hindi (Devanagari), and three Hinglish. Topics include Python basics, debugging, software design, model evaluation, data quality, AI fundamentals, and responsible AI. All nine are explicitly marked as AI-generated drafts with human content review pending and rights clearance unresolved. They are not training-ready and are not included in any training run.
+
+CI exports a separate v4 human-review sheet and runs structural, coverage, corpus-duplicate, and non-approving quality audits. Reviewers must make independent content decisions and separately verify a documented rights basis before any approval.
+
 ### Conversation quality triage (review aid only)
 
 Run the non-approving quality report across all native datasets:
