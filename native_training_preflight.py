@@ -9,9 +9,10 @@ import json
 from pathlib import Path
 
 from audit_native_dataset import audit_file
+from rights_evidence_registry import audit_registry
 
 
-def run_preflight(dataset_path: Path, config_path: Path) -> dict:
+def run_preflight(dataset_path: Path, config_path: Path, rights_registry_path: Path) -> dict:
     blockers: list[str] = []
     warnings: list[str] = []
     if not dataset_path.is_file():
@@ -33,6 +34,15 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
 
     audit = audit_file(dataset_path)
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    rights_report = None
+    if not rights_registry_path.is_file():
+        blockers.append(
+            f"Rights evidence registry does not exist: {rights_registry_path}. "
+            "Create it and complete independent internal-training review before training."
+        )
+    else:
+        rights_report = audit_registry(dataset_path, rights_registry_path, "internal_training")
+        blockers.extend(rights_report["blockers"])
     if not audit["passed"]:
         blockers.extend(audit["errors"])
     if not audit["training_ready"]:
@@ -68,6 +78,7 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
             "Review train/validation loss and generated outputs; do not infer quality from loss alone.",
         ] if ready else [
             "Export the native review sheet with review_native_dataset.py export.",
+            "Create or update the rights evidence registry and complete independent internal-training review.",
             "Complete content review and rights review as separate decisions.",
             "Rerun this preflight after all records are training-eligible.",
         ]
@@ -88,6 +99,9 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
         "content_review_status_counts": audit["content_review_status_counts"],
         "review_status_counts": audit["review_status_counts"],
         "unresolved_rights_records": audit["unresolved_rights_records"],
+        "rights_registry": str(rights_registry_path),
+        "rights_registry_passed": rights_report["passed"] if rights_report else False,
+        "rights_registry_blockers": rights_report["blockers"] if rights_report else ["registry_missing"],
         "language_counts": audit["language_counts"],
         "config": str(config_path),
         "configured_max_steps": config.get("max_steps"),
@@ -105,11 +119,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=Path("data/native/cluster_native_v1.jsonl"))
     parser.add_argument("--config", type=Path, default=Path("configs/native_cpu.json"))
+    parser.add_argument("--rights-registry", type=Path, default=Path("artifacts/rights_registry_v1.json"))
     parser.add_argument("--output", type=Path, default=Path("artifacts/native_training_preflight.json"))
     parser.add_argument("--require-ready", action="store_true")
     args = parser.parse_args()
     try:
-        report = run_preflight(args.dataset, args.config)
+        report = run_preflight(args.dataset, args.config, args.rights_registry)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
         parser.error(str(exc))
     args.output.parent.mkdir(parents=True, exist_ok=True)
