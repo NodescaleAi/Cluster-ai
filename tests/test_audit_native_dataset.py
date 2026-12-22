@@ -172,5 +172,65 @@ class NativeAuditTests(unittest.TestCase):
         self.assertFalse(report["training_ready"])
         self.assertEqual(report["dataset_id"], "cluster-native-v3-dialogue-candidates")
 
+
+    def test_content_approval_is_tracked_separately_from_pending_rights(self):
+        row = item(77)
+        metadata = row["metadata"]
+        metadata.update({
+            "dataset_id": "cluster-native-v4-dialogue-candidates",
+            "source": (
+                "AI-generated original multi-turn dialogue draft created specifically for the Cluster AI project; "
+                "requires project-owner review"
+            ),
+            "author": "AI-generated draft; not human-authored",
+            "license": "No training or redistribution authorization asserted; project-owner decision required",
+            "permission_basis": "ai_generated_original_draft",
+            "content_review_status": "approved",
+            "content_review_checklist": {
+                "topic_tags": True,
+                "correctness": True,
+                "privacy": True,
+                "safety": True,
+                "language_quality": True,
+                "rights": False,
+            },
+            "content_review_audit": {
+                "reviewer_alias": "project-owner",
+                "reviewed_at_utc": "2026-12-22T10:21:00Z",
+                "decision": "approve",
+                "decision_reason": "Content reviewed and approved; rights remain a separate pending gate.",
+            },
+        })
+        report = audit_file(self.write([row]))
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_ready"])
+        self.assertEqual(report["content_review_status_counts"], {"approved": 1})
+        self.assertEqual(report["review_status_counts"], {"pending_human_review": 1})
+        self.assertEqual(report["unresolved_rights_records"], 1)
+
+    def test_content_approval_requires_separate_rights_gate(self):
+        row = item(78)
+        metadata = row["metadata"]
+        metadata.update({
+            "content_review_status": "approved",
+            "content_review_checklist": {
+                "topic_tags": True,
+                "correctness": True,
+                "privacy": True,
+                "safety": True,
+                "language_quality": True,
+                "rights": True,
+            },
+            "content_review_audit": {
+                "reviewer_alias": "project-owner",
+                "reviewed_at_utc": "2026-12-22T10:21:00Z",
+                "decision": "approve",
+                "decision_reason": "Content approved.",
+            },
+        })
+        report = audit_file(self.write([row]))
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("rights as a separate gate" in error for error in report["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
