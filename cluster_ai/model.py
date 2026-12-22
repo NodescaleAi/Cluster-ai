@@ -140,7 +140,7 @@ class ClusterLanguageModel(nn.Module):
         max_new_tokens: int,
         temperature: float = 1.0,
         top_k: int | None = 40,
-        repetition_penalty: float = 1.08,
+        repetition_penalty: float = 1.0,
         stop_sequences: list[list[int]] | None = None,
     ) -> torch.Tensor:
         """Generate tokens and stop when any configured token sequence appears."""
