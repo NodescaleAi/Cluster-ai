@@ -45,3 +45,14 @@ For separate public-scope checks, use the same audit command with one scope at a
 python rights_evidence_registry.py audit --dataset data/native/cluster_native_v1.jsonl --registry artifacts/rights_registry_v1.json --require-scope public_dataset_distribution
 python rights_evidence_registry.py audit --dataset data/native/cluster_native_v1.jsonl --registry artifacts/rights_registry_v1.json --require-scope model_weights_distribution
 ~~~
+
+
+## Training preflight integration
+
+The native training preflight now requires a rights registry and checks that every record has independent evidence review for internal training. The default path is 'artifacts/rights_registry_v1.json'; use the explicit flag when the registry is stored elsewhere:
+
+~~~bash
+python native_training_preflight.py --dataset data/native/cluster_native_v1.jsonl --config configs/native_cpu.json --rights-registry artifacts/rights_registry_v1.json --require-ready
+~~~
+
+A missing registry, changed record fingerprint, missing evidence reference, owner-only declaration, or absent internal-training scope blocks the preflight. The registry must be separately reviewed for each dataset.
