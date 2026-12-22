@@ -47,7 +47,7 @@ def run_preflight(dataset_path: Path, config_path: Path, rights_registry_path: P
         blockers.extend(audit["errors"])
     if not audit["training_ready"]:
         blockers.append(
-            f'{audit["training_ineligible_records"]} of {audit["total_records"]} records are not training-eligible; '
+            f'{audit["training_ineligible_records"]} of {audit["total_records"]} records are pending or unapproved / otherwise not training-eligible; '
             "complete the overall review and rights gates first."
         )
     if config.get("dataset_id") != audit["dataset_id"]:
