@@ -65,7 +65,7 @@ The intended direction is deliberately simple and auditable:
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
   <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
-  <tr><td>Automated tests</td><td>Repository tests passed in CI run #504, including the new SFT context-preservation regression test</td></tr>
+  <tr><td>Automated tests</td><td>Latest verified CI run #517 passed; the conversation quality triage is being added in the next CI run</td></tr>
   <tr><td>Native training</td><td>Corrected 256-byte-context pretraining (2,000 steps) + SFT (200 steps) completed in run #9; SFT validation loss 2.5266. Diagnostic samples remain incoherent, so assistant quality is not established</td></tr>
   <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
 </table>
@@ -154,6 +154,7 @@ The page uses lightweight CSS-only motion, responsive layout, and a `prefers-red
 | `train_sft.py` | Assistant supervised fine-tuning |
 | `chat.py` | Checkpoint-based text generation |
 | `audit_native_dataset.py` | Native dataset structure/provenance/review audit |
+| `audit_native_conversation_quality.py` | Non-approving conversation quality triage |
 | `native_training_preflight.py` | Read-only training-readiness check |
 | `audit_training_run.py` | Training-run artifact integrity audit |
 | `evaluate.py` | Held-out text evaluation |
@@ -210,6 +211,17 @@ The current seed dataset is:
 `data/native/cluster_native_v1.jsonl`
 
 It contains 30 short examples in English, Hindi, and Hinglish. This is a bootstrap dataset for pipeline engineering—not a sufficient language-model corpus.
+
+### Conversation quality triage (review aid only)
+
+Run the non-approving quality report across all native datasets:
+
+```bash
+python audit_native_conversation_quality.py \
+  --output artifacts/native_conversation_quality.json
+```
+
+It summarizes language labels, conversation depth, short assistant turns, repeated answers, and unusually long messages. Flags are review prompts only: this tool does not approve records, determine language fluency, verify facts, or clear rights. AI-generated candidate records remain pending until the separate human content and rights gates are satisfied.
 
 ### 1. Audit the dataset
 
