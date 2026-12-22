@@ -60,13 +60,13 @@ The intended direction is deliberately simple and auditable:
 
 <table>
   <tr><th align="left">Area</th><th align="left">Current state</th></tr>
-  <tr><td>Model implementation</td><td>Decoder-only Transformer and generation path implemented</td></tr>
+  <tr><td>Model implementation</td><td>Decoder-only Transformer; native context increased from 32 to 256 UTF-8 bytes in the corrected training configuration</td></tr>
   <tr><td>Tokenizer</td><td>UTF-8 byte tokenizer; 256 token IDs</td></tr>
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
   <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
   <tr><td>Automated tests</td><td>Repository tests passed in CI run #493; demo evaluator CI smoke check added afterward</td></tr>
-  <tr><td>Native training</td><td>Native pretraining (2,000 steps) and assistant SFT (200 steps) completed in GitHub Actions run #8; see the linked artifact and evaluation caveats</td></tr>
+  <tr><td>Native training</td><td>Earlier 2,000-step pretraining + 200-step SFT run used the old 32-byte context and is superseded; corrected retraining has been committed but is not yet verified</td></tr>
   <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
 </table>
 
@@ -296,7 +296,7 @@ python train_sft.py \
   --cpu
 ```
 
-The SFT objective masks user/system prompt tokens and optimizes assistant response tokens. The data tooling keeps whole conversations together to reduce train/validation leakage.
+The SFT objective masks user/system prompt tokens and optimizes assistant response tokens. SFT windows now overlap their conditioning context while assigning each target byte to only one window. The native model context is 256 UTF-8 bytes. The data tooling keeps whole conversations together to reduce train/validation leakage.
 
 Chat with an SFT checkpoint:
 
@@ -304,7 +304,7 @@ Chat with an SFT checkpoint:
 python chat.py --checkpoint artifacts/sft/cluster_ai_sft.pt --cpu
 ```
 
-No SFT run has been completed yet.
+A previous SFT run completed, but it used the superseded 32-byte context and non-overlapping windows. A corrected run is pending; do not use the old checkpoint as evidence of the fixed pipeline.
 
 ## Evaluation & reproducibility
 
