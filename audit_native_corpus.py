@@ -12,6 +12,7 @@ DEFAULT_INPUTS = (
     "data/native/cluster_native_v1.jsonl",
     "data/native/cluster_native_v2_candidates.jsonl",
     "data/native/cluster_native_v3_dialogue_candidates.jsonl",
+    "data/native/cluster_native_v4_dialogue_candidates.jsonl",
 )
 
 
