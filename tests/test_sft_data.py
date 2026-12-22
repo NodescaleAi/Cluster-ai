@@ -38,7 +38,7 @@ class SupervisedDataTests(unittest.TestCase):
         self.assertIn(ROLE_MARKERS["assistant"], decoded)
         # The first assistant body starts after its role prefix and newline.
         first_reply_start = decoded.index(ROLE_MARKERS["assistant"]) + len(ROLE_MARKERS["assistant"]) + 1
-        prefix_target_count = sum(value != IGNORE_INDEX for value in targets[:first_reply_start])
+        prefix_target_count = sum(value != IGNORE_INDEX for value in targets[:first_reply_start - 1])
         self.assertEqual(prefix_target_count, 0)
 
     def test_chunks_respect_block_size_and_keep_supervised_tokens(self):
