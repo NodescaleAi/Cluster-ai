@@ -1,7 +1,7 @@
 name: Native-only Cluster AI training
 
 on:
-  # Run the gated experiment when this workflow definition is deliberately updated.
+  # Run the gated native pretraining + audited assistant-response SFT experiment on workflow updates.
   push:
     paths:
       - ".github/workflows/native-training.yml"
