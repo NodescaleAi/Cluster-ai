@@ -6,6 +6,7 @@ import torch
 
 from cluster_ai.checkpointing import (
     atomic_torch_save,
+    _rename_noreplace,
     capture_rng_state,
     checkpoint_metadata,
     restore_rng_state,
@@ -34,6 +35,19 @@ class CheckpointLifecycleTests(unittest.TestCase):
             atomic_torch_save(self.payload(), path)
             loaded = load_checkpoint(path)
             self.assertEqual(loaded["checkpoint_metadata"]["schema_version"], 1)
+
+    def test_atomic_no_replace_preserves_existing_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "checkpoint.tmp"
+            destination = Path(directory) / "model.pt"
+            source.write_bytes(b"new checkpoint")
+            destination.write_bytes(b"existing checkpoint")
+
+            with self.assertRaises(FileExistsError):
+                _rename_noreplace(source, destination)
+
+            self.assertEqual(destination.read_bytes(), b"existing checkpoint")
+            self.assertEqual(source.read_bytes(), b"new checkpoint")
 
     def test_refuses_overwrite_by_default(self):
         with tempfile.TemporaryDirectory() as directory:
