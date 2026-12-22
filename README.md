@@ -60,7 +60,7 @@ The intended direction is deliberately simple and auditable:
 
 <table>
   <tr><th align="left">Area</th><th align="left">Current state</th></tr>
-  <tr><td>Model implementation</td><td>Decoder-only Transformer; native context increased from 32 to 256 UTF-8 bytes in the corrected training configuration</td></tr>
+  <tr><td>Model implementation</td><td>Decoder-only Transformer; 256-byte context; byte-level repetition penalty disabled by default to avoid suppressing common UTF-8 bytes</td></tr>
   <tr><td>Tokenizer</td><td>UTF-8 byte tokenizer; 256 token IDs</td></tr>
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
@@ -200,7 +200,7 @@ After a valid checkpoint exists:
 python chat.py --checkpoint artifacts/native_pretrain/cluster_ai.pt --cpu
 ```
 
-The command requires a trained checkpoint at the supplied path. A randomly initialized model or a successful generation call is not evidence of useful language ability.
+The command requires a trained checkpoint at the supplied path. A randomly initialized model or a successful generation call is not evidence of useful language ability. Byte-token sampling defaults to no repetition penalty because repeatedly used byte IDs include ordinary letters and spaces; an optional penalty can be set explicitly for experiments.
 
 ## Native data & training
 
@@ -390,7 +390,7 @@ The GitHub Actions test workflow checks the repository's engineering paths, incl
 - Native tokenizer integrity
 - Native dataset audit and review-pack integrity
 
-**Latest verified result:** CI run [#405](https://github.com/NodescaleAi/Cluster-ai/actions/runs/50788092036) completed successfully.
+**Latest verified result at this milestone:** CI run [#504](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51025118892) completed successfully before the byte-level sampling changes; the new sampling regression tests are being verified in a subsequent run.
 
 CI validates code execution in the GitHub runner environment. It does not mean the native training workflow ran, a checkpoint was trained on the native dataset, or the model is a capable assistant.
 
@@ -402,7 +402,7 @@ CI validates code execution in the GitHub runner environment. It does not mean t
 - Training loss and perplexity are narrow statistical measurements.
 - Automated screening and metadata checks cannot independently establish legal rights or guarantee review quality.
 - Android/Termux performance and packaging need separate device-level verification.
-- No native pretraining or SFT run has been completed.
+- A corrected native pretraining + SFT run has completed (workflow run #9), but diagnostic generations remain incoherent and assistant capability is not established.
 
 ## Roadmap
 
