@@ -75,6 +75,12 @@ jobs:
           python audit_native_coverage.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_coverage.json
           python review_native_dataset.py export --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_review_sheet.csv
           python -m scripts.verify_native_review_pack --input data/native/cluster_native_v3_dialogue_candidates.jsonl --sheet artifacts/native_v3_review_sheet.csv
+      - name: Audit and export v4 dialogue review pack (no approvals)
+        run: |
+          python audit_native_dataset.py --input data/native/cluster_native_v4_dialogue_candidates.jsonl --output artifacts/native_v4_audit.json
+          python audit_native_coverage.py --input data/native/cluster_native_v4_dialogue_candidates.jsonl --output artifacts/native_v4_coverage.json
+          python review_native_dataset.py export --input data/native/cluster_native_v4_dialogue_candidates.jsonl --output artifacts/native_v4_review_sheet.csv
+          python -m scripts.verify_native_review_pack --input data/native/cluster_native_v4_dialogue_candidates.jsonl --sheet artifacts/native_v4_review_sheet.csv
       - name: Audit AI preliminary screening metadata without granting approvals
         run: |
           python -m unittest discover -s tests -p 'test_audit_preliminary_screening.py' -v
@@ -99,6 +105,9 @@ jobs:
             artifacts/native_v3_review_sheet.csv
             artifacts/native_v3_audit.json
             artifacts/native_v3_coverage.json
+            artifacts/native_v4_review_sheet.csv
+            artifacts/native_v4_audit.json
+            artifacts/native_v4_coverage.json
             artifacts/native_v2_preliminary_screening_audit.json
             artifacts/native_v3_preliminary_screening_audit.json
             artifacts/native_corpus_quality_audit.json
