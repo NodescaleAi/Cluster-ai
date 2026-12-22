@@ -134,6 +134,32 @@ class SFTTrainingTests(unittest.TestCase):
             self.assertEqual(len(labels), 16)
             self.assertTrue(any(value != -100 for value in labels))
 
+    def test_overlapping_windows_preserve_prompt_context_for_reply_chunks(self):
+        record = approved_record(21)
+        record["messages"][0]["content"] = "What is the answer?"
+        record["messages"][1]["content"] = "This is a deliberately longer answer " * 5
+        tokenizer = ByteTokenizer()
+        tokens, target_mask = encode_record(record, tokenizer)
+        windows = make_windows([record], tokenizer, 64)
+        self.assertTrue(windows)
+
+        # Overlap must not duplicate or drop supervised assistant target bytes.
+        supervised_count = sum(
+            sum(label != -100 for label in labels)
+            for _, labels, _ in windows
+        )
+        self.assertEqual(supervised_count, sum(target_mask[1:]))
+
+        # At least one reply-training window must still contain the original
+        # user prompt and assistant role prefix in its conditioning context.
+        conditioned_replies = [
+            tokenizer.decode([token for token in x if token != 0])
+            for x, labels, _ in windows
+            if any(label != -100 for label in labels)
+        ]
+        self.assertTrue(any("What is the answer?" in value and "### Assistant:" in value
+                            for value in conditioned_replies))
+
     def test_batch_builder_rejects_empty_invalid_and_malformed_windows(self):
         with self.assertRaisesRegex(ValueError, "non-empty"):
             batch_from_windows([], [0], "cpu")
