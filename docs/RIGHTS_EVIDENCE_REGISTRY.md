@@ -22,7 +22,7 @@ Do not commit private identity documents, addresses, signatures, access tokens, 
 
 ## Review and scope
 
-Each entry has a rights state. 'owner_declared' records the owner's statement; it is not independent clearance. 'cleared_internal_training' and 'cleared_public_distribution' require an actual independent reviewer, evidence references inspected, UTC date, role, rationale, and the exact scope. Dataset publication and model-weight publication must be reviewed as separate artifacts/scopes. Commercial use, modification, redistribution, and attribution requirements should be stated explicitly where relevant.
+Each entry has a rights state. 'owner_declared' records the owner's statement; it is not independent clearance. 'cleared_internal_training' and 'cleared_public_distribution' require an actual independent reviewer, evidence references inspected, UTC date, role, rationale, and the exact scope. Dataset publication and model-weight publication must be reviewed as separate artifacts/scopes. Use 'public_dataset_distribution' and 'model_weights_distribution' as distinct permitted_scopes values; a generic public clearance must not be reused for both. Commercial use, modification, redistribution, and attribution requirements should be stated explicitly where relevant.
 
 The registry's structural audit cannot verify a reviewer's identity, qualifications, evidence authenticity, or legal conclusions. For legal/licensing decisions, involve a responsible adult and a qualified reviewer.
 
@@ -37,3 +37,11 @@ python rights_evidence_registry.py audit --dataset data/native/cluster_native_v1
 The second command fails closed until every record has matching evidence, independent review, and the requested scope. Any change to a dataset record invalidates its SHA-256 fingerprint and requires the registry entry to be reconciled and reviewed again.
 
 Create separate registries and run separate audits for every dataset. Never copy a clearance decision from one dataset or scope to another.
+
+
+For separate public-scope checks, use the same audit command with one scope at a time:
+
+~~~bash
+python rights_evidence_registry.py audit --dataset data/native/cluster_native_v1.jsonl --registry artifacts/rights_registry_v1.json --require-scope public_dataset_distribution
+python rights_evidence_registry.py audit --dataset data/native/cluster_native_v1.jsonl --registry artifacts/rights_registry_v1.json --require-scope model_weights_distribution
+~~~
