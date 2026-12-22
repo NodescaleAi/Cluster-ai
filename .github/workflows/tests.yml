@@ -82,6 +82,8 @@ jobs:
           python scripts/audit_preliminary_screening.py --input data/native/cluster_native_v3_dialogue_candidates.jsonl --output artifacts/native_v3_preliminary_screening_audit.json
       - name: Audit cross-dataset duplicates and corpus identity
         run: python audit_native_corpus.py --output artifacts/native_corpus_quality_audit.json
+      - name: Triage native conversation quality without approving records
+        run: python audit_native_conversation_quality.py --output artifacts/native_conversation_quality.json
       - name: Upload review packs and readiness reports
         uses: actions/upload-artifact@v4
         with:
@@ -100,5 +102,6 @@ jobs:
             artifacts/native_v2_preliminary_screening_audit.json
             artifacts/native_v3_preliminary_screening_audit.json
             artifacts/native_corpus_quality_audit.json
+            artifacts/native_conversation_quality.json
           if-no-files-found: error
           retention-days: 14
