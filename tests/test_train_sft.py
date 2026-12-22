@@ -10,7 +10,7 @@ import torch
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
-from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits, evaluate, make_windows, run_training, validate_sft_config
+from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits, evaluate, load_records, make_windows, run_training, validate_sft_config
 
 
 def approved_record(index):
@@ -45,6 +45,22 @@ def approved_record(index):
 
 
 class SFTTrainingTests(unittest.TestCase):
+
+    def test_sft_loader_rejects_pending_rights_even_when_record_says_approved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pending.jsonl"
+            record = approved_record(99)
+            record["metadata"]["license"] = "Rights decision pending"
+            path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "not approved and rights-cleared"):
+                load_records(path)
+
+    def test_sft_loader_accepts_native_record_with_complete_review_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "approved.jsonl"
+            path.write_text(json.dumps(approved_record(100)) + "\\n", encoding="utf-8")
+            self.assertEqual(len(load_records(path)), 1)
+
     def test_sft_config_accepts_valid_settings(self):
         config = {
             "batch_size": 4, "max_steps": 20, "eval_interval": 5,
