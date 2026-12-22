@@ -65,8 +65,8 @@ The intended direction is deliberately simple and auditable:
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
   <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
-  <tr><td>Automated tests</td><td>Latest CI run #405 passed</td></tr>
-  <tr><td>Native training</td><td>No native pretraining or SFT run has been completed yet</td></tr>
+  <tr><td>Automated tests</td><td>Repository tests passed in CI run #493; demo evaluator CI smoke check added afterward</td></tr>
+  <tr><td>Native training</td><td>Native pretraining (2,000 steps) and assistant SFT (200 steps) completed in GitHub Actions run #8; see the linked artifact and evaluation caveats</td></tr>
   <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
 </table>
 
@@ -82,7 +82,7 @@ The intended direction is deliberately simple and auditable:
 - [Native data and training](#native-data--training)
 - [Assistant SFT](#assistant-supervised-fine-tuning)
 - [Evaluation and reproducibility](#evaluation--reproducibility)
-- [Web chat](#web-chat)\n- [Termux CLI](#termux-cli)
+- [Web chat](#web-chat)\n- [Termux demo](packaging/termux/DEMO.md)
 - [Data governance and security](#data-governance-and-security)
 - [Testing and CI](#testing-and-ci)
 - [Known limitations](#known-limitations)
