@@ -90,6 +90,7 @@ def run_demo(checkpoint_path: Path, prompt_path: Path, output_path: Path,
             "max_new_tokens": max_new_tokens,
             "temperature": temperature,
             "top_k": top_k,
+            "repetition_penalty": 1.0,
             "seed": seed,
         },
         "automatic_checks": {
