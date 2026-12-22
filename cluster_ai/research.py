@@ -7,6 +7,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from urllib.parse import quote_plus, urlparse
 from urllib.request import Request, urlopen
+from cluster_ai.research_pages import fetch_page_text
 
 
 class _ResultsParser(HTMLParser):
@@ -73,6 +74,7 @@ def deep_search(query: str, *, max_results: int = 8) -> list[dict[str, str]]:
                 "title": item.get("title", "")[:300],
                 "url": canonical[:2000],
                 "snippet": item.get("snippet", "")[:800],
+                "page_text": fetch_page_text(canonical),
                 "domain": host[:200],
             })
             if len(found) >= max_results:
