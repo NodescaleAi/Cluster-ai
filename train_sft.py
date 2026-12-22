@@ -45,25 +45,34 @@ def encode_record(record: dict, tokenizer: ByteTokenizer) -> tuple[list[int], li
 
 
 def make_windows(records: list[dict], tokenizer: ByteTokenizer, block_size: int):
-    """Create independent fixed-size next-token windows; never cross conversations."""
+    """Create overlapping-context windows while supervising every assistant byte once."""
     if block_size < 2:
         raise ValueError("block_size must be at least 2")
+    stride = max(1, block_size // 2)
     windows = []
     for record_index, record in enumerate(records):
         tokens, target_mask = encode_record(record, tokenizer)
         if len(tokens) < 2:
             continue
-        for start in range(0, len(tokens) - 1, block_size):
-            end = min(start + block_size + 1, len(tokens))
-            if end - start < 2:
-                continue
-            x = tokens[start:end - 1]
+
+        # Each window owns one non-overlapping target interval, but carries up
+        # to block_size-stride preceding bytes as context. This prevents later
+        # reply chunks from being trained as if they began a fresh conversation.
+        for core_start in range(0, len(tokens) - 1, stride):
+            core_end = min(core_start + stride, len(tokens) - 1)
+            context_start = max(0, core_start - (block_size - stride))
+            window_end = core_end + 1
+            x = tokens[context_start:window_end - 1]
             labels = [
-                tokens[position] if target_mask[position] else -100
-                for position in range(start + 1, end)
+                tokens[position]
+                if core_start < position <= core_end and target_mask[position]
+                else -100
+                for position in range(context_start + 1, window_end)
             ]
             if not any(label != -100 for label in labels):
                 continue
+            if len(x) > block_size:
+                raise RuntimeError("Internal SFT window exceeded the model context size.")
             pad = block_size - len(x)
             if pad > 0:
                 x.extend([0] * pad)
