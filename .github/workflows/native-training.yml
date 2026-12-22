@@ -64,7 +64,7 @@ jobs:
             --output data/native/native_pretrain.txt \
             --manifest artifacts/native_corpus_manifest.json
 
-      - name: Train byte-level character-pattern model from random initialization
+      - name: Train byte-level model with expanded conversational context from random initialization
         run: |
           STEPS="${{ inputs.max_steps || '2000' }}"
           if ! [[ "$STEPS" =~ ^[0-9]+$ ]] || [ "$STEPS" -lt 1 ] || [ "$STEPS" -gt 2000 ]; then
