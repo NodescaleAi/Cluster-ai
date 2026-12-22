@@ -18,6 +18,7 @@ NATIVE_SOURCE_PREFIXES = (
     "AI-generated original multi-turn dialogue draft created specifically for the Cluster AI project; requires project-owner review",
 )
 REQUIRED_REVIEW_CHECKS = ("topic_tags", "correctness", "privacy", "safety", "language_quality", "rights")
+REQUIRED_CONTENT_REVIEW_CHECKS = ("topic_tags", "correctness", "privacy", "safety", "language_quality")
 ALLOWED_PERMISSION_BASES = {
     "created_by_contributor",
     "public_domain",
@@ -52,6 +53,19 @@ def _valid_review_audit(value: object) -> bool:
         return False
     try:
         parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
+
+
+def _valid_content_review_audit(value: object) -> bool:
+    if not isinstance(value, dict) or value.get("decision") not in {"approve", "reject"}:
+        return False
+    for key in ("reviewer_alias", "decision_reason", "reviewed_at_utc"):
+        if not isinstance(value.get(key), str) or not value[key].strip():
+            return False
+    try:
+        parsed = datetime.fromisoformat(value["reviewed_at_utc"].replace("Z", "+00:00"))
     except ValueError:
         return False
     return parsed.tzinfo is not None and parsed.utcoffset() == timezone.utc.utcoffset(parsed)
@@ -178,7 +192,7 @@ def audit_file(path: Path) -> dict:
         "total_records": total,
         "unique_records": len(seen),
         "language_counts": dict(sorted(languages.items())),
-        "review_status_counts": dict(sorted(statuses.items())),
+        "review_status_counts": dict(sorted(statuses.items())),\n        "content_review_status_counts": dict(sorted(content_review_statuses.items())),
         "license_counts": dict(sorted(licenses.items())),
         "permission_basis_counts": dict(sorted(permission_bases.items())),
         "unresolved_rights_records": unresolved_rights_records,
