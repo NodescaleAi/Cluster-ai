@@ -1,0 +1,18 @@
+{"id":"py-en-01","language":"en","prompt":"Explain a Python variable to a complete beginner and show one short example."}
+{"id":"py-en-02","language":"en","prompt":"What is the difference between a list and a dictionary in Python? Give one example of each."}
+{"id":"py-en-03","language":"en","prompt":"Write a small Python function named add_numbers that accepts two numbers and returns their sum. Explain how to call it."}
+{"id":"py-en-04","language":"en","prompt":"Explain what a for loop does in Python and show a short example that prints the numbers 1 to 5."}
+{"id":"py-en-05","language":"en","prompt":"A beginner wrote: print('Hello' and forgot the closing parenthesis. Explain the syntax problem and show the corrected line."}
+{"id":"py-en-06","language":"en","prompt":"Explain the difference between == and = in Python with a simple example."}
+{"id":"py-hi-01","language":"hi","prompt":"Python में variable क्या होता है? बिल्कुल आसान भाषा में एक छोटा उदाहरण दो।"}
+{"id":"py-hi-02","language":"hi","prompt":"Python की list और dictionary में क्या अंतर है? दोनों का छोटा उदाहरण दो।"}
+{"id":"py-hi-03","language":"hi","prompt":"दो संख्याओं को जोड़कर return करने वाला add_numbers नाम का Python function लिखो और समझाओ।"}
+{"id":"py-hi-04","language":"hi","prompt":"Python में for loop क्या करता है? 1 से 5 तक print करने वाला छोटा उदाहरण दो।"}
+{"id":"py-hi-05","language":"hi","prompt":"Python में = और == का क्या अंतर है? आसान उदाहरण के साथ समझाओ।"}
+{"id":"py-hi-06","language":"hi","prompt":"अगर Python में NameError आए तो उसका सामान्य अर्थ क्या होता है? एक छोटा उदाहरण देकर समझाओ।"}
+{"id":"py-hinglish-01","language":"hinglish","prompt":"Python mein variable kya hota hai? Simple words aur ek code example ke saath samjhao."}
+{"id":"py-hinglish-02","language":"hinglish","prompt":"Python list aur dictionary mein difference batao, dono ka short example bhi do."}
+{"id":"py-hinglish-03","language":"hinglish","prompt":"Do numbers ka sum return karne wala add_numbers function likho aur call karna bhi dikhao."}
+{"id":"py-hinglish-04","language":"hinglish","prompt":"Python while loop kab use hota hai? Ek simple example do jo condition false hone par ruk jaye."}
+{"id":"py-hinglish-05","language":"hinglish","prompt":"Mere code mein print('Hello' hai aur closing bracket missing hai. Error ka reason aur corrected code samjhao."}
+{"id":"py-hinglish-06","language":"hinglish","prompt":"Python mein if aur elif ka difference beginner-friendly example ke saath samjhao."}
