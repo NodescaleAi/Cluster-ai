@@ -65,7 +65,7 @@ The intended direction is deliberately simple and auditable:
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
   <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
-  <tr><td>Automated tests</td><td>Latest verified CI run #517 passed; the conversation quality triage is being added in the next CI run</td></tr>
+  <tr><td>Automated tests</td><td>Latest verified CI run #522 passed, including the new conversation quality triage</td></tr>
   <tr><td>Native training</td><td>Corrected 256-byte-context pretraining (2,000 steps) + SFT (200 steps) completed in run #9; SFT validation loss 2.5266. Diagnostic samples remain incoherent, so assistant quality is not established</td></tr>
   <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
 </table>
