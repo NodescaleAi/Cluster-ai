@@ -55,7 +55,7 @@ def character_ngram_repetition_ratio(text: str, n: int = 4) -> float:
 
 
 def diagnose_answer(answer: str) -> dict:
-    replacement_count = answer.count("\\ufffd")
+    replacement_count = answer.count("\ufffd")
     leaked_markers = [
         marker for marker in ("### User:", "### Assistant:", "### System:", "<|end|>")
         if marker in answer
