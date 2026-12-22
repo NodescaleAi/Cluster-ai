@@ -93,7 +93,7 @@ def make_handler(engine: ChatEngine):
                         return
                     context = "\n".join(
                         "[{}] {} ({})\n{}\n{}".format(
-                            i + 1, item["title"], item["domain"], item["snippet"], item["url"]
+                            i + 1, item["title"], item["domain"], (item.get("page_text") or item["snippet"]), item["url"]
                         ) for i, item in enumerate(sources)
                     )
                     messages = [
