@@ -14,37 +14,31 @@ from audit_native_dataset import audit_file
 def run_preflight(dataset_path: Path, config_path: Path) -> dict:
     blockers: list[str] = []
     warnings: list[str] = []
-
     if not dataset_path.is_file():
         return {
-            "status": "blocked",
-            "training_ready": False,
-            "dataset": str(dataset_path),
-            "config": str(config_path),
+            "status": "blocked", "training_ready": False,
+            "training_eligible_records": 0, "training_ineligible_records": 0,
+            "dataset": str(dataset_path), "config": str(config_path),
             "blockers": [f"Native dataset does not exist: {dataset_path}"],
-            "warnings": [],
-            "actions": ["Create or locate the original native dataset, then rerun this preflight."],
+            "warnings": [], "actions": ["Create or locate the original native dataset, then rerun this preflight."],
         }
     if not config_path.is_file():
         return {
-            "status": "blocked",
-            "training_ready": False,
-            "dataset": str(dataset_path),
-            "config": str(config_path),
+            "status": "blocked", "training_ready": False,
+            "training_eligible_records": 0, "training_ineligible_records": 0,
+            "dataset": str(dataset_path), "config": str(config_path),
             "blockers": [f"Training config does not exist: {config_path}"],
-            "warnings": [],
-            "actions": ["Restore the native CPU training config, then rerun this preflight."],
+            "warnings": [], "actions": ["Restore the native CPU training config, then rerun this preflight."],
         }
 
     audit = audit_file(dataset_path)
     config = json.loads(config_path.read_text(encoding="utf-8"))
-
     if not audit["passed"]:
         blockers.extend(audit["errors"])
     if not audit["training_ready"]:
         blockers.append(
-            f"{audit['pending_or_unapproved_records']} of {audit['total_records']} "
-            "records are pending or unapproved; complete human review first."
+            f'{audit["training_ineligible_records"]} of {audit["total_records"]} records are not training-eligible; '
+            "complete the overall review and rights gates first."
         )
     if config.get("dataset_id") != audit["dataset_id"]:
         blockers.append("Training config dataset_id does not match the audited native dataset.")
@@ -67,23 +61,19 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
         )
 
     ready = not blockers
-    actions = []
-    if ready:
-        actions.extend([
+    actions = (
+        [
             "Prepare the native-only corpus and SHA-256 manifest.",
             "Run the configured fresh-initialization training command.",
             "Review train/validation loss and generated outputs; do not infer quality from loss alone.",
-        ])
-    else:
-        actions.extend([
+        ] if ready else [
             "Export the native review sheet with review_native_dataset.py export.",
-            "Review every example for correctness, privacy, safety, language, topic tags, and rights.",
-            "Apply decisions to a new reviewed JSONL file; do not edit approval flags without review.",
-            "Rerun this preflight after all records are approved and rights are established.",
-        ])
-
+            "Complete content review and rights review as separate decisions.",
+            "Rerun this preflight after all records are training-eligible.",
+        ]
+    )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "ready_for_corpus_preparation" if ready else "blocked",
         "training_ready": ready,
         "dataset": str(dataset_path),
@@ -91,6 +81,13 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
         "total_records": audit["total_records"],
         "approved_records": audit["approved_records"],
         "pending_or_unapproved_records": audit["pending_or_unapproved_records"],
+        "training_eligible_records": audit["training_eligible_records"],
+        "training_ineligible_records": audit["training_ineligible_records"],
+        "training_eligible_example_ids": audit["training_eligible_example_ids"],
+        "training_ineligible_details": audit["training_ineligible_details"],
+        "content_review_status_counts": audit["content_review_status_counts"],
+        "review_status_counts": audit["review_status_counts"],
+        "unresolved_rights_records": audit["unresolved_rights_records"],
         "language_counts": audit["language_counts"],
         "config": str(config_path),
         "configured_max_steps": config.get("max_steps"),
@@ -98,9 +95,8 @@ def run_preflight(dataset_path: Path, config_path: Path) -> dict:
         "warnings": warnings,
         "actions": actions,
         "note": (
-            "This read-only preflight checks structure, declared provenance, review states, "
-            "and config consistency. It cannot verify that human declarations are truthful "
-            "or independently establish legal rights."
+            "This read-only preflight checks structure, declared provenance, review states, rights, "
+            "and config consistency. It cannot verify that human declarations are truthful or independently establish legal rights."
         ),
     }
 
