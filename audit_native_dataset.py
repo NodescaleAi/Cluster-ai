@@ -103,7 +103,7 @@ def audit_file(path: Path) -> dict:
             errors.append(f"line {line_number}: metadata must be an object")
             continue
         dataset_id = metadata.get("dataset_id")
-        if dataset_id not in {NATIVE_DATASET_ID, "cluster-native-v2-candidates", "cluster-native-v3-dialogue-candidates"}:
+        if dataset_id not in {NATIVE_DATASET_ID, "cluster-native-v2-candidates", "cluster-native-v3-dialogue-candidates", "cluster-native-v4-dialogue-candidates"}:
             errors.append(f"line {line_number}: unexpected dataset_id")
         else:
             dataset_ids.add(dataset_id)
