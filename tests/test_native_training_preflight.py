@@ -86,8 +86,8 @@ class NativeTrainingPreflightTests(unittest.TestCase):
     def test_approved_dataset_and_matching_config_pass_preflight(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            dataset, config = self.write_inputs(root, "approved")
-            report = run_preflight(dataset, config)
+            dataset, config, rights_registry = self.write_inputs(root, "approved")
+            report = run_preflight(dataset, config, rights_registry)
             self.assertTrue(report["training_ready"])
             self.assertEqual(report["status"], "ready_for_corpus_preparation")
             self.assertFalse(report["blockers"])
@@ -95,14 +95,14 @@ class NativeTrainingPreflightTests(unittest.TestCase):
     def test_dataset_config_mismatch_blocks_training(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            dataset, config = self.write_inputs(root, "approved")
+            dataset, config, rights_registry = self.write_inputs(root, "approved")
             config.write_text(json.dumps({
                 "dataset_id": "not-native",
                 "data_path": "corpus.txt",
                 "data_manifest_path": "manifest.json",
                 "max_steps": 100,
             }), encoding="utf-8")
-            report = run_preflight(dataset, config)
+            report = run_preflight(dataset, config, rights_registry)
             self.assertFalse(report["training_ready"])
             self.assertTrue(any("dataset_id" in item for item in report["blockers"]))
 
