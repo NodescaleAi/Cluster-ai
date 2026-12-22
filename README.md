@@ -237,7 +237,7 @@ python audit_native_dataset.py \
   --output artifacts/native_dataset_audit.json
 ```
 
-The audit checks structure, declared provenance, record states, review evidence, and related dataset invariants. It cannot independently prove that declarations are true or establish legal ownership.
+The audit checks structure, declared provenance, record states, review evidence, and related dataset invariants. It cannot independently prove that declarations are true or establish legal ownership. Its report also lists `training_eligible_records`, `training_ineligible_records`, eligible example IDs, and per-record blockers. Eligibility is derived from all required approval and rights gates; it is never a manually asserted flag.
 
 ### 2. Run the read-only preflight
 
