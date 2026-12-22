@@ -51,14 +51,14 @@ class SFTTrainingTests(unittest.TestCase):
             path = Path(directory) / "pending.jsonl"
             record = approved_record(99)
             record["metadata"]["license"] = "Rights decision pending"
-            path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(record) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not approved and rights-cleared"):
                 load_records(path)
 
     def test_sft_loader_accepts_native_record_with_complete_review_audit(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "approved.jsonl"
-            path.write_text(json.dumps(approved_record(100)) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(approved_record(100)) + "\n", encoding="utf-8")
             self.assertEqual(len(load_records(path)), 1)
 
     def test_sft_config_accepts_valid_settings(self):
@@ -211,7 +211,7 @@ class SFTTrainingTests(unittest.TestCase):
             output = root / "output"
             output.mkdir()
             published_metrics = output / "sft_metrics.csv"
-            published_metrics.write_text("previous successful run\\n", encoding="utf-8")
+            published_metrics.write_text("previous successful run\n", encoding="utf-8")
             args = Namespace(
                 config=config_path, init_checkpoint=base_path, train=train_path,
                 validation=validation_path, output_dir=output, max_steps=None,
@@ -220,7 +220,7 @@ class SFTTrainingTests(unittest.TestCase):
             with patch("train_sft.evaluate", side_effect=RuntimeError("synthetic validation failure")):
                 with self.assertRaisesRegex(RuntimeError, "synthetic validation failure"):
                     run_training(args)
-            self.assertEqual(published_metrics.read_text(encoding="utf-8"), "previous successful run\\n")
+            self.assertEqual(published_metrics.read_text(encoding="utf-8"), "previous successful run\n")
             self.assertTrue((output / "sft_metrics.csv.tmp").is_file())
 
     def test_runs_tiny_cpu_sft_and_saves_updated_checkpoint(self):
