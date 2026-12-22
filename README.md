@@ -65,8 +65,8 @@ The intended direction is deliberately simple and auditable:
   <tr><td>Native seed data</td><td>30 short original examples across English, Hindi, and Hinglish</td></tr>
   <tr><td>Data authorization</td><td>Internal Cluster AI training only; redistribution/public release not authorized</td></tr>
   <tr><td>Review provenance</td><td>Project owner accepted the assistant-prepared preliminary screening; this is not independent human or legal verification</td></tr>
-  <tr><td>Automated tests</td><td>Repository tests passed in CI run #493; demo evaluator CI smoke check added afterward</td></tr>
-  <tr><td>Native training</td><td>Earlier 2,000-step pretraining + 200-step SFT run used the old 32-byte context and is superseded; corrected retraining has been committed but is not yet verified</td></tr>
+  <tr><td>Automated tests</td><td>Repository tests passed in CI run #504, including the new SFT context-preservation regression test</td></tr>
+  <tr><td>Native training</td><td>Corrected 256-byte-context pretraining (2,000 steps) + SFT (200 steps) completed in run #9; SFT validation loss 2.5266. Diagnostic samples remain incoherent, so assistant quality is not established</td></tr>
   <tr><td>Model capability</td><td>Not established; the seed set is far too small for a useful general-purpose assistant</td></tr>
 </table>
 
@@ -304,7 +304,7 @@ Chat with an SFT checkpoint:
 python chat.py --checkpoint artifacts/sft/cluster_ai_sft.pt --cpu
 ```
 
-A previous SFT run completed, but it used the superseded 32-byte context and non-overlapping windows. A corrected run is pending; do not use the old checkpoint as evidence of the fixed pipeline.
+The corrected run is available as [workflow run #9](https://github.com/NodescaleAi/Cluster-ai/actions/runs/51025058728). Its checkpoint uses 256-byte context and context-overlapping SFT windows. However, its diagnostic samples are still incoherent; 30 short examples remain insufficient to produce a reliable assistant.
 
 ## Evaluation & reproducibility
 
