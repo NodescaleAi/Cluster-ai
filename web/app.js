@@ -1,6 +1,7 @@
 const form=document.querySelector("#chat-form");
 const promptBox=document.querySelector("#prompt");
 const sendButton=document.querySelector("#send");
+const researchButton=document.querySelector("#research");
 const messagesEl=document.querySelector("#messages");
 const welcome=document.querySelector("#welcome");
 const connection=document.querySelector("#connection");
@@ -18,7 +19,26 @@ function addMessage(role,text){
   const content=document.createElement("div");content.className="message-text";content.textContent=text;
   body.append(name,content);row.append(avatar,body);messagesEl.append(row);row.scrollIntoView({behavior:"smooth",block:"end"});return content;
 }
-function setBusy(value){busy=value;sendButton.disabled=value;promptBox.disabled=value;}
+function setBusy(value){busy=value;sendButton.disabled=value;researchButton.disabled=value;promptBox.disabled=value;}
+async function deepSearch(text){
+  const query=text.trim();if(!query||busy)return;
+  if(STATIC_ONLY){addMessage("user",query);addMessage("assistant","Deep Search needs the Python model server. GitHub Pages only hosts this interface.");return;}
+  addMessage("user","Deep Search: "+query);promptBox.value="";promptBox.style.height="auto";setBusy(true);
+  const output=addMessage("assistant","Searching multiple web queries and preparing a sourced answer…");output.classList.add("typing");
+  try{
+    const response=await fetch(`${API_BASE}/api/research`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Research request failed");
+    output.textContent=data.reply||"The model returned an empty response.";output.classList.remove("typing");
+    if(Array.isArray(data.sources)&&data.sources.length){
+      const list=document.createElement("div");list.className="research-sources";
+      const heading=document.createElement("strong");heading.textContent="Sources";list.append(heading);
+      data.sources.forEach((source,index)=>{const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="["+(index+1)+"] "+(source.title||source.domain);list.append(link);});
+      output.parentElement.append(list);
+    }
+    history.length=0;
+  }catch(error){output.textContent="Deep Search failed: "+error.message;output.classList.add("error");output.classList.remove("typing");}
+  finally{setBusy(false);promptBox.focus();}
+}
 async function checkHealth(){
   if(STATIC_ONLY){connection.classList.add("offline");connection.querySelector("span").textContent="Website online · model backend not connected";return;}
   try{const response=await fetch(`${API_BASE}/api/health`);if(!response.ok)throw new Error("offline");const data=await response.json();
@@ -38,6 +58,7 @@ async function sendMessage(text){
   finally{setBusy(false);promptBox.focus();}
 }
 form.addEventListener("submit",event=>{event.preventDefault();sendMessage(promptBox.value);});
+researchButton.addEventListener("click",()=>deepSearch(promptBox.value));
 promptBox.addEventListener("input",()=>{promptBox.style.height="auto";promptBox.style.height=Math.min(promptBox.scrollHeight,140)+"px";});
 promptBox.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit();}});
 document.querySelectorAll(".suggestion").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
