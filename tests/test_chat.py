@@ -13,9 +13,11 @@ class FakeModel:
     def __init__(self, tokenizer):
         self.tokenizer = tokenizer
         self.received_stop_sequences = None
+        self.received_repetition_penalty = None
 
     def generate(self, context, **kwargs):
         self.received_stop_sequences = kwargs["stop_sequences"]
+        self.received_repetition_penalty = kwargs["repetition_penalty"]
         continuation = self.tokenizer.encode("A generated reply.\n### User: next turn")
         return torch.tensor([context[0].tolist() + continuation], dtype=torch.long)
 
@@ -42,6 +44,11 @@ class ChatGenerationTests(unittest.TestCase):
                 self.tokenizer.encode("\n### System:"),
             ],
         )
+
+    def test_chat_defaults_to_no_byte_level_repetition_penalty(self):
+        model = FakeModel(self.tokenizer)
+        generate_reply(model, self.tokenizer, self.messages, torch.device("cpu"))
+        self.assertEqual(model.received_repetition_penalty, 1.0)
 
     def test_generation_stops_before_next_role_marker(self):
         model = FakeModel(self.tokenizer)
