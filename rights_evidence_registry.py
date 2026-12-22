@@ -50,7 +50,7 @@ def load_dataset(path: Path) -> tuple[str, list[dict]]:
 
 def _default_rights_state(metadata: dict) -> str:
     license_text = str(metadata.get("license", "")).casefold()
-    if "project-owner authorization" in license_text or "owner authorization" in license_text:
+    if ("project-owner authorization" in license_text or "owner authorization" in license_text or "owner-declared" in license_text):
         return "owner_declared"
     return "evidence_pending"
 
