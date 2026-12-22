@@ -16,11 +16,26 @@ from train_sft import batch_from_windows, encode_record, ensure_disjoint_splits,
 def approved_record(index):
     return {
         "metadata": {
-            "dataset_id": "sft-test-v1",
-            "source": "Locally authored unit-test fixture",
+            "dataset_id": "cluster-native-v1",
+            "example_id": f"sft-test-{index:03d}",
+            "source": "Original seed conversation authored specifically for the Cluster AI project",
+            "author": "SFT unit test fixture",
             "license": "CC0-1.0",
             "permission_basis": "created_by_contributor",
             "review_status": "approved",
+            "language": "en",
+            "topic_tags": ["unit_testing"],
+            "topic_tag_status": "human_reviewed",
+            "review_checklist": {
+                "topic_tags": True, "correctness": True, "privacy": True,
+                "safety": True, "language_quality": True, "rights": True,
+            },
+            "review_audit": {
+                "reviewer_alias": "unit_test_reviewer",
+                "reviewed_at_utc": "2026-12-21T00:00:00Z",
+                "decision": "approve",
+                "decision_reason": "Synthetic test fixture with no external data.",
+            },
         },
         "messages": [
             {"role": "user", "content": f"Question {index}?"},
