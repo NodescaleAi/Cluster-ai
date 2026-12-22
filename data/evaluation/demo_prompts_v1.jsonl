@@ -1,0 +1,9 @@
+{"id":"demo-en-01","language":"en","prompt":"Explain what a computer program is in two simple sentences."}
+{"id":"demo-en-02","language":"en","prompt":"Give three beginner-friendly steps for learning Python."}
+{"id":"demo-en-03","language":"en","prompt":"What is the difference between a list and a dictionary in Python?"}
+{"id":"demo-hi-01","language":"hi","prompt":"कंप्यूटर प्रोग्राम क्या होता है? आसान भाषा में समझाओ।"}
+{"id":"demo-hi-02","language":"hi","prompt":"पायथन सीखना शुरू करने के लिए तीन आसान कदम बताओ।"}
+{"id":"demo-hi-03","language":"hi","prompt":"लिस्ट और डिक्शनरी में क्या अंतर है?"}
+{"id":"demo-hinglish-01","language":"hinglish","prompt":"Python mein variable kya hota hai? Simple example ke saath samjhao."}
+{"id":"demo-hinglish-02","language":"hinglish","prompt":"Mujhe beginner ke liye 3 coding practice ideas do."}
+{"id":"demo-hinglish-03","language":"hinglish","prompt":"AI model training aur normal programming mein kya difference hai?"}
