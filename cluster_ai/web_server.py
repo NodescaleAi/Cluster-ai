@@ -91,13 +91,13 @@ def make_handler(engine: ChatEngine):
                     if not sources:
                         self._json(502, {"error": "No search results were returned. Try a more specific query."})
                         return
-                    context = "\\n".join(
-                        "[{}] {} ({})\\n{}\\n{}".format(
+                    context = "\n".join(
+                        "[{}] {} ({})\n{}\n{}".format(
                             i + 1, item["title"], item["domain"], item["snippet"], item["url"]
                         ) for i, item in enumerate(sources)
                     )
                     messages = [
-                        {"role": "system", "content": "Answer using the web research notes below. Distinguish facts from uncertainty. Do not invent details or citations. Cite sources as [1], [2], etc. If the notes do not answer something, say so.\\n\\n" + context},
+                        {"role": "system", "content": "Answer using the web research notes below. Distinguish facts from uncertainty. Do not invent details or citations. Cite sources as [1], [2], etc. If the notes do not answer something, say so.\n\n" + context},
                         {"role": "user", "content": query.strip()},
                     ]
                     answer = engine.reply(messages)
