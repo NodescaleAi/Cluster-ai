@@ -21,7 +21,8 @@
 
 <p align="center">
   <a href="#overview">Overview</a> ·
-  <a href="#capabilities">Capabilities</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#training">Training</a> ·
@@ -67,28 +68,68 @@ The project focuses on:
 
 The 30-record seed set is a pipeline bootstrap, not a sufficient corpus for a reliable assistant. A completed training run or a lower loss does not establish factuality, helpfulness, safety or language fluency.
 
-## Capabilities
+## Features
 
-### Implemented engineering components
+Cluster AI is being developed as a native, inspectable language-model stack. The features below describe what the repository implements today—not a claim that the current checkpoint is already a capable chatbot.
 
-- Decoder-only Transformer model.
-- Byte-level tokenizer for arbitrary UTF-8 byte sequences.
-- Next-token pretraining loop.
-- Assistant supervised fine-tuning with prompt-token masking.
-- Conversation-level train/validation splitting.
-- Checkpoint save/load, integrity metadata and recovery tests.
-- Dataset structure, provenance and eligibility audits.
-- Training readiness preflight.
-- Generation diagnostics and evaluation-report comparison.
-- Termux-oriented CLI diagnostics.
+### Native model core
 
-### In active development
+| Feature | What it does | Status |
+|---|---|---|
+| Decoder-only Transformer | Project-owned model implementation | Implemented |
+| Random initialization | Starts native training without third-party pretrained weights | Implemented |
+| UTF-8 byte tokenizer | Represents text using 256 byte IDs | Implemented |
+| Context-aware generation | Generates from a trained checkpoint | Implemented; quality experimental |
+| CPU training path | Runs small native experiments without a GPU | Implemented |
 
-- Python beginner-assistant capability.
-- Larger, reviewed and rights-cleared original training material.
-- Held-out answer-quality evaluation.
-- Better multilingual response quality.
-- Android/Termux performance and packaging verification.
+### Training and fine-tuning
+
+- **Next-token pretraining** — trains the model on an eligible native text corpus.
+- **Assistant SFT** — fine-tunes on conversation examples and masks prompt tokens from the response loss.
+- **Conversation-level splitting** — creates train/validation splits without splitting one conversation across both sets.
+- **Checkpoint recovery** — stores metadata and integrity information and supports safe resume workflows.
+- **Training-run audits** — checks run manifests and generated artifacts.
+
+### Multilingual and data tooling
+
+- **Unicode-safe input** — byte-level encoding can represent UTF-8 text, including Hindi and Hinglish.
+- **Language coverage audits** — inspect language distribution and dataset coverage.
+- **Script and encoding audits** — check multilingual data for encoding and script issues.
+- **Conversation quality review** — inspect candidate examples before they become training material.
+- **Rights evidence registry** — tracks evidence and permitted use scopes separately from content approval.
+- **Fail-closed preflight** — blocks training when required review or rights conditions are not met.
+
+### Evaluation and developer tools
+
+- **Generation diagnostics** — flags empty output, replacement characters, leaked control markers and repetition patterns.
+- **Held-out Python assistant prompts** — an 18-prompt evaluation-only set across English, Hindi and Hinglish.
+- **Evaluation comparison** — compares compatible baseline and candidate reports.
+- **Benchmark validation** — validates multilingual benchmark structure and review metadata.
+- **Termux diagnostics** — checks the local Android/Termux environment and configured checkpoint.
+
+### Feature availability
+
+| Area | Available now | Not yet established |
+|---|---|---|
+| Model | Native Transformer and byte tokenizer | Reliable assistant-quality answers |
+| Training | Pretraining, SFT, checkpointing | Large-scale training results |
+| Languages | UTF-8 representation and language audits | Proven fluency across languages |
+| Evaluation | Diagnostics, prompt sets and benchmark validation | Strong independent benchmark scores |
+| Runtime | Python CLI and Termux diagnostics | Production Android app or hosted API |
+| Data governance | Review and rights-gate tooling | Public dataset or weight release clearance |
+
+## Benchmarks
+
+Cluster AI includes tooling for reproducible multilingual benchmark preparation and validation. Benchmark files are kept separate from training data to reduce evaluation leakage.
+
+- [Benchmark format and review requirements](benchmarks/README.md)
+- [Generation evaluation guide](docs/GENERATION_EVALUATION.md)
+- [Evaluation leakage audit](audit_evaluation_leakage.py)
+- [Language coverage audit](audit_language_coverage.py)
+- [Native dataset coverage audit](audit_native_coverage.py)
+
+**No public model-quality score is claimed yet.** The current small native checkpoint's diagnostic samples are not coherent enough to report a meaningful assistant benchmark result. Benchmark validation checks structure and review metadata; it does not independently prove factual accuracy or rights.
+
 
 ## Architecture
 
