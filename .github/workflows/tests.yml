@@ -36,6 +36,12 @@ jobs:
         run: python compare_evaluations.py --help
       - name: Check multilingual demo evaluator CLI
         run: python demo_evaluate.py --help
+      - name: Check checkpoint-backed generation evaluator CLI
+        run: python evaluate_generation.py --help
+      - name: Check multilingual benchmark validator CLI
+        run: python validate_multilingual_benchmark.py --help
+      - name: Test checkpoint-backed generation evaluation
+        run: python -m unittest discover -s tests -p 'test_evaluate_generation.py' -v
       - name: Check training run audit CLI
         run: python audit_training_run.py --help
       - name: Smoke-test Transformer forward, backward, and generation
