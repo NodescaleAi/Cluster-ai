@@ -14,10 +14,38 @@ from cluster_ai.checkpointing import (
     validate_resume_payload,
     load_checkpoint,
     validate_checkpoint_payload,
+    resolve_checkpoint,
 )
 
 
+class UnsafeCheckpointPayload:
+    pass
+
+
 class CheckpointLifecycleTests(unittest.TestCase):
+    def test_best_final_and_latest_checkpoint_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for filename in ("cluster_ai_best.pt", "cluster_ai.pt"):
+                (root / filename).write_bytes(b"checkpoint")
+            self.assertEqual(resolve_checkpoint(root, "best").name, "cluster_ai_best.pt")
+            self.assertEqual(resolve_checkpoint(root, "final").name, "cluster_ai.pt")
+            self.assertEqual(resolve_checkpoint(root, "latest").name, "cluster_ai.pt")
+
+    def test_untrusted_checkpoint_pickle_is_rejected_by_safe_loader(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "untrusted.pt"
+            torch.save(UnsafeCheckpointPayload(), path)
+            with self.assertRaisesRegex(ValueError, "safely decoded"):
+                load_checkpoint(path)
+
+    def test_checkpoint_selection_rejects_unknown_and_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "best, final, or latest"):
+                resolve_checkpoint(directory, "unknown")
+            with self.assertRaises(FileNotFoundError):
+                resolve_checkpoint(directory, "best")
+
     def payload(self):
         config = {"vocab_size": 256, "block_size": 8, "n_embd": 8, "n_head": 2, "n_layer": 1, "dropout": 0.0}
         tokenizer = {"type": "utf8_byte", "vocab_size": 256}

@@ -15,6 +15,7 @@ def benchmark_record(item_id="hi-001", status="approved"):
     return {
         "id": item_id,
         "language": "hi",
+        "topics": ["geography"],
         "prompt": "भारत की राजधानी क्या है?",
         "reference_answer": "भारत की राजधानी नई दिल्ली है।",
         "rubric": ["उत्तर तथ्यात्मक रूप से सही हो", "हिंदी स्पष्ट हो"],
@@ -68,6 +69,11 @@ class BenchmarkEvaluationTests(unittest.TestCase):
             self.assertIn("generated_answer", saved["results"][0])
             self.assertIn("generation_diagnostics", saved["results"][0])
             self.assertEqual(saved["seed"], 7)
+            self.assertEqual(saved["benchmark_schema_version"], 1)
+            self.assertEqual(saved["safety_policy_version"], "cluster-safety-review-v1")
+            self.assertEqual(saved["benchmark_snapshot_id"], saved["benchmark_sha256"])
+            self.assertEqual(saved["language_record_counts"], {"hi": 1})
+            self.assertEqual(saved["topic_record_counts"], {"geography": 1})
             self.assertNotIn("reference_answer", saved["results"][0])
             self.assertEqual(answer_key["records"][0]["reference_answer"], "भारत की राजधानी नई दिल्ली है।")
             self.assertEqual(saved["benchmark_sha256"], answer_key["benchmark_sha256"])

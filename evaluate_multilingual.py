@@ -14,6 +14,8 @@ from pathlib import Path
 
 import torch
 
+from cluster_ai.checkpointing import load_checkpoint
+
 from cluster_ai.evaluation import evaluate_text
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
@@ -38,7 +40,7 @@ def main() -> None:
         parser.error(f"No language .txt files found in {input_dir}")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    checkpoint = load_checkpoint(checkpoint_path, map_location=device)
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model = ClusterLanguageModel(**checkpoint["model_config"]).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])

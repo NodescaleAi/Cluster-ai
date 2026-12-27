@@ -28,7 +28,7 @@ class NativePreReviewTests(unittest.TestCase):
 
     def test_flags_contact_data_and_secrets(self):
         item = row("ex-2", "Contact person@example.com or +1 212 555 0199")
-        item["messages"][1]["content"] = "Token: ghp_123456789012345678901234"
+        item["messages"][1]["content"] = "Token: " + "ghp" + "_123456789012345678901234"
         findings = " ".join(self.run_report([item])["issues"][0]["findings"])
         self.assertIn("possible email address", findings)
         self.assertIn("possible phone number", findings)

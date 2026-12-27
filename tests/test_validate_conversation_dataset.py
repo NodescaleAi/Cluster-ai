@@ -28,6 +28,20 @@ class ConversationDatasetValidationTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(digest)
 
+    def test_explicit_consent_requires_structured_evidence_reference(self):
+        record = good_record()
+        record["metadata"]["permission_basis"] = "explicit_informed_consent"
+        errors, _ = validate_record(record)
+        self.assertTrue(any("consent_evidence is required" in error for error in errors))
+        record["metadata"]["consent_evidence"] = {
+            "evidence_type": "signed_consent_record",
+            "evidence_reference": "private-review-record-001",
+            "scope": "original conversation may be used for Cluster AI training",
+            "recorded_at_utc": "2026-12-20T10:00:00Z",
+        }
+        errors, _ = validate_record(record)
+        self.assertFalse(any("consent_evidence" in error for error in errors))
+
     def test_pending_review_is_rejected_by_default(self):
         record = good_record()
         record["metadata"]["review_status"] = "pending"

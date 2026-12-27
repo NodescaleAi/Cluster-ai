@@ -14,6 +14,7 @@ from pathlib import Path
 import torch
 
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS, extract_assistant_reply
+from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.generation_metrics import generation_diagnostics
 from cluster_ai.tokenizer import ByteTokenizer
@@ -60,7 +61,7 @@ def run_evaluation(args) -> dict:
         raise ValueError("Benchmark failed validation: " + "; ".join(errors[:10]))
     records = load_approved_benchmark(args.benchmark)
 
-    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+    checkpoint = load_checkpoint(args.checkpoint, map_location="cpu")
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model = ClusterLanguageModel(**checkpoint["model_config"])
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)
@@ -69,6 +70,8 @@ def run_evaluation(args) -> dict:
 
     results = []
     answer_key = []
+    language_counts: dict[str, int] = {}
+    topic_counts: dict[str, int] = {}
     for index, record in enumerate(records):
         # Each prompt gets a stable independent RNG stream for repeatable comparisons.
         torch.manual_seed(args.seed + index)
@@ -76,8 +79,15 @@ def run_evaluation(args) -> dict:
             model, tokenizer, record["prompt"], args.max_new_tokens, device,
             args.temperature, args.top_k,
         )
+        language_counts[record["language"]] = language_counts.get(record["language"], 0) + 1
+        topics = record.get("topics", [])
+        for topic in topics:
+            topic_counts[topic] = topic_counts.get(topic, 0) + 1
         results.append({
             "id": record["id"],
+            "topics": topics,
+            "evaluation_type": record.get("evaluation_type", "general"),
+            "translation_rubric": record.get("translation_rubric"),
             "language": record["language"],
             "prompt": record["prompt"],
             "generated_answer": answer,
@@ -89,15 +99,22 @@ def run_evaluation(args) -> dict:
         answer_key.append({"id": record["id"], "reference_answer": record["reference_answer"], "source": record["source"]})
         print(f"Evaluated {index + 1}/{len(records)}: {record['id']} ({record['language']})")
 
+    benchmark_digest = hashlib.sha256(args.benchmark.read_bytes()).hexdigest()
     report = {
+        "schema_version": 1,
+        "benchmark_schema_version": 1,
+        "safety_policy_version": "cluster-safety-review-v1",
+        "benchmark_snapshot_id": benchmark_digest,
         "status": "generated_for_human_review",
         "checkpoint": str(args.checkpoint),
         "benchmark": str(args.benchmark),
         "checkpoint_sha256": hashlib.sha256(args.checkpoint.read_bytes()).hexdigest(),
-        "benchmark_sha256": hashlib.sha256(args.benchmark.read_bytes()).hexdigest(),
+        "benchmark_sha256": benchmark_digest,
         "checkpoint_stage": checkpoint.get("sft", {}).get("stage", "pretraining_or_unknown"),
         "records": len(results),
         "languages": summary["languages"],
+        "language_record_counts": dict(sorted(language_counts.items())),
+        "topic_record_counts": dict(sorted(topic_counts.items())),
         "max_new_tokens": args.max_new_tokens,
         "temperature": args.temperature,
         "top_k": args.top_k,

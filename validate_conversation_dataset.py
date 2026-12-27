@@ -54,6 +54,24 @@ def validate_record(record: Any, *, require_approved: bool = True) -> tuple[list
         "written_permission", "explicit_informed_consent", "ai_generated_original_draft"
     }:
         errors.append("metadata.permission_basis is not an accepted declared basis")
+    if metadata.get("permission_basis") == "explicit_informed_consent":
+        evidence = metadata.get("consent_evidence")
+        if not isinstance(evidence, dict):
+            errors.append("metadata.consent_evidence is required for explicit_informed_consent")
+        else:
+            for field in ("evidence_type", "evidence_reference", "scope", "recorded_at_utc"):
+                value = evidence.get(field)
+                if not isinstance(value, str) or not value.strip():
+                    errors.append(f"metadata.consent_evidence.{field} must be a non-empty string")
+            timestamp = evidence.get("recorded_at_utc")
+            if isinstance(timestamp, str) and timestamp.strip():
+                from datetime import datetime, timezone
+                try:
+                    parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+                        raise ValueError
+                except ValueError:
+                    errors.append("metadata.consent_evidence.recorded_at_utc must be an explicit UTC timestamp")
 
     messages = record.get("messages")
     if not isinstance(messages, list) or len(messages) < 2:

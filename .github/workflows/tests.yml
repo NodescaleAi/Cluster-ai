@@ -28,6 +28,8 @@ jobs:
           pip install -r requirements.txt
       - name: Check Termux launcher syntax
         run: sh -n packaging/termux/bin/clusterai
+      - name: Scan tracked and new project files for high-confidence secrets
+        run: python audit_secrets.py --root . --allowlist .secret-scan-allowlist.json
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Run synthetic training recovery integration test
@@ -96,6 +98,30 @@ jobs:
         run: python audit_native_corpus.py --output artifacts/native_corpus_quality_audit.json
       - name: Triage native conversation quality without approving records
         run: python audit_native_conversation_quality.py --output artifacts/native_conversation_quality.json
+      - name: Generate direct dependency inventory
+        run: python generate_sbom.py --output artifacts/dependency_inventory.json
+      - name: Create and verify CI artifact checksums
+        run: |
+          python artifact_manifest.py create --root . --output artifacts/ci_artifact_manifest.json \
+            artifacts/native_review_sheet.csv \
+            artifacts/native_dataset_audit.json \
+            artifacts/native_training_preflight.json \
+            artifacts/native_coverage_report.json \
+            artifacts/native_v2_review_sheet.csv \
+            artifacts/native_v2_audit.json \
+            artifacts/native_v2_coverage.json \
+            artifacts/native_v3_review_sheet.csv \
+            artifacts/native_v3_audit.json \
+            artifacts/native_v3_coverage.json \
+            artifacts/native_v4_review_sheet.csv \
+            artifacts/native_v4_audit.json \
+            artifacts/native_v4_coverage.json \
+            artifacts/native_v2_preliminary_screening_audit.json \
+            artifacts/native_v3_preliminary_screening_audit.json \
+            artifacts/native_corpus_quality_audit.json \
+            artifacts/native_conversation_quality.json \
+            artifacts/dependency_inventory.json
+          python artifact_manifest.py verify --root . artifacts/ci_artifact_manifest.json
       - name: Upload review packs and readiness reports
         uses: actions/upload-artifact@v4
         with:
@@ -118,5 +144,7 @@ jobs:
             artifacts/native_v3_preliminary_screening_audit.json
             artifacts/native_corpus_quality_audit.json
             artifacts/native_conversation_quality.json
+            artifacts/dependency_inventory.json
+            artifacts/ci_artifact_manifest.json
           if-no-files-found: error
           retention-days: 14

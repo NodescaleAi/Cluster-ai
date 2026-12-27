@@ -62,6 +62,8 @@ def evaluate_text(model, tokenizer: ByteTokenizer, text: str, batch_size: int = 
         model.train(model_was_training)
 
     mean_loss = total_loss / total_tokens
+    utf8_bytes = len(text.encode("utf-8"))
+    unicode_characters = len(text)
     try:
         perplexity = math.exp(mean_loss)
     except OverflowError:
@@ -70,4 +72,7 @@ def evaluate_text(model, tokenizer: ByteTokenizer, text: str, batch_size: int = 
         "mean_loss": mean_loss,
         "perplexity": perplexity,
         "tokens_evaluated": total_tokens,
+        "unicode_characters": unicode_characters,
+        "utf8_bytes": utf8_bytes,
+        "tokens_per_unicode_character": round(total_tokens / unicode_characters, 6) if unicode_characters else 0.0,
     }

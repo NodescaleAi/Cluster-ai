@@ -40,6 +40,19 @@ def validate_record(record: Any, line_number: int) -> list[str]:
         rubric = record["rubric"]
         if not isinstance(rubric, list) or not rubric or any(not isinstance(item, str) or not item.strip() for item in rubric):
             errors.append(f"{prefix}: 'rubric' must be a non-empty list of non-empty strings")
+    if "topics" in record:
+        topics = record["topics"]
+        if (not isinstance(topics, list) or
+                any(not isinstance(topic, str) or not topic.strip() for topic in topics) or
+                len(topics) != len(set(topics))):
+            errors.append(f"{prefix}: 'topics' must be a list of unique non-empty strings")
+    evaluation_type = record.get("evaluation_type", "general")
+    if evaluation_type not in {"general", "translation"}:
+        errors.append(f"{prefix}: evaluation_type must be 'general' or 'translation'")
+    if evaluation_type == "translation":
+        rubric = record.get("translation_rubric")
+        if not isinstance(rubric, list) or not rubric or any(not isinstance(item, str) or not item.strip() for item in rubric):
+            errors.append(f"{prefix}: translation records require a non-empty translation_rubric")
     if "source" in record:
         source = record["source"]
         if not isinstance(source, dict):

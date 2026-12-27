@@ -224,6 +224,7 @@ class SFTTrainingTests(unittest.TestCase):
                 "model_state_dict": model.state_dict(),
                 "model_config": model_config,
                 "tokenizer": ByteTokenizer().to_dict(),
+                "parameter_count": sum(parameter.numel() for parameter in model.parameters()),
             }, base_path)
             train_path = root / "train.jsonl"
             validation_path = root / "validation.jsonl"

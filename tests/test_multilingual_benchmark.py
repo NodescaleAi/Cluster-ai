@@ -19,6 +19,17 @@ class BenchmarkValidationTests(unittest.TestCase):
         }
         self.assertEqual(validate_record(record, 1), [])
 
+    def test_translation_task_requires_separate_translation_rubric(self):
+        record = {
+            "id": "fr-en-001", "language": "fr", "prompt": "Bonjour",
+            "reference_answer": "Hello", "rubric": ["Clear response"],
+            "source": {"id": "original", "license": "CC0-1.0", "attribution": "Original"},
+            "review_status": "pending", "evaluation_type": "translation",
+        }
+        self.assertTrue(any("translation_rubric" in error for error in validate_record(record, 1)))
+        record["translation_rubric"] = ["Preserve meaning", "Use natural target-language phrasing"]
+        self.assertEqual(validate_record(record, 1), [])
+
     def test_approved_requires_review_notes(self):
         record = {
             "id": "en-001", "language": "en", "prompt": "Define gravity.",

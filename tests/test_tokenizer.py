@@ -43,6 +43,19 @@ class ByteTokenizerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.tokenizer.decode(values)
 
+    def test_raw_utf8_preserves_composed_and_decomposed_forms(self):
+        composed = "é"
+        decomposed = "e\u0301"
+        self.assertNotEqual(self.tokenizer.encode(composed), self.tokenizer.encode(decomposed))
+        self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(composed)), composed)
+        self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(decomposed)), decomposed)
+
+    def test_locale_dates_numerals_and_punctuation_round_trip(self):
+        samples = ("2026-12-27", "२७/१२/२०२६", "٢٠٢٦/١٢/٢٧", "¿Qué tal? — नमस्ते!")
+        for sample in samples:
+            with self.subTest(sample=sample):
+                self.assertEqual(self.tokenizer.decode(self.tokenizer.encode(sample)), sample)
+
     def test_rejects_out_of_range_token_ids(self):
         for values in ([-1], [256]):
             with self.subTest(values=values):

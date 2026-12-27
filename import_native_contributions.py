@@ -31,6 +31,8 @@ ALLOWED_PERMISSION = {
 REQUIRED_COLUMNS = {
     "slot_id", "language", "writing_script", "topic", "question", "answer",
     "contributor_id", "permission_basis", "rights_statement", "source_notes",
+    "consent_evidence_type", "consent_evidence_reference", "consent_scope",
+    "consent_recorded_at_utc",
 }
 
 
@@ -101,6 +103,12 @@ def convert_rows(sheet: Path, *, existing: Path | None = None) -> list[dict[str,
                     "license": "Contributor rights declaration recorded; project redistribution license pending owner decision",
                     "permission_basis": permission,
                     "rights_statement": row["rights_statement"].strip(),
+                    **({"consent_evidence": {
+                        "evidence_type": row["consent_evidence_type"].strip(),
+                        "evidence_reference": row["consent_evidence_reference"].strip(),
+                        "scope": row["consent_scope"].strip(),
+                        "recorded_at_utc": row["consent_recorded_at_utc"].strip(),
+                    }} if permission == "explicit_informed_consent" else {}),
                     "source_notes": row["source_notes"].strip(),
                     "review_status": "pending_human_review",
                     "language": language,

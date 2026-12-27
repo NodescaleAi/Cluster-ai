@@ -115,6 +115,21 @@ def restore_rng_state(state: dict) -> None:
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
+
+def resolve_checkpoint(directory: str | Path, selection: str = "final",
+                      prefix: str = "cluster_ai") -> Path:
+    """Resolve best/final/latest within an explicitly selected run directory."""
+    if selection not in {"best", "final", "latest"}:
+        raise ValueError("checkpoint selection must be best, final, or latest")
+    if not isinstance(prefix, str) or not prefix or Path(prefix).name != prefix:
+        raise ValueError("checkpoint prefix must be a simple filename stem")
+    filename = f"{prefix}_best.pt" if selection == "best" else f"{prefix}.pt"
+    path = Path(directory) / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Selected {selection} checkpoint does not exist: {path}")
+    return path
+
+
 def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> dict:
     try:
         checkpoint = torch.load(path, map_location=map_location, weights_only=True)
