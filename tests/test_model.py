@@ -163,6 +163,70 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exceeds block_size"):
             self.model(over_limit)
 
+    def test_inference_runs_when_network_access_is_blocked(self):
+        from unittest.mock import patch
+        import socket
+
+        prompt = torch.tensor([[1, 2]], dtype=torch.long)
+        with patch.object(socket, "create_connection", side_effect=AssertionError("network used")), \
+             patch.object(socket.socket, "connect", side_effect=AssertionError("network used")):
+            output = self.model.generate(prompt, 2, top_k=1, do_sample=False)
+        self.assertEqual(tuple(output.shape), (1, 4))
+
+    def test_repeated_generation_keeps_model_parameter_state_bounded(self):
+        prompt = torch.tensor([[7, 8, 9]], dtype=torch.long)
+        parameter_shapes = [tuple(parameter.shape) for parameter in self.model.parameters()]
+        for _ in range(24):
+            output = self.model.generate(prompt, 2, top_k=1, do_sample=False)
+            self.assertEqual(output.size(1), prompt.size(1) + 2)
+        self.assertEqual(parameter_shapes, [tuple(parameter.shape) for parameter in self.model.parameters()])
+
+    def test_greedy_generation_is_repeatable(self):
+        prompt = torch.tensor([[10, 20, 30]], dtype=torch.long)
+        first = self.model.generate(prompt, 6, do_sample=False)
+        second = self.model.generate(prompt, 6, do_sample=False)
+        self.assertTrue(torch.equal(first, second))
+
+    def test_generation_resource_limits_reject_excessive_token_requests(self):
+        with self.assertRaisesRegex(ValueError, "max_new_tokens"):
+            self.model.generate(torch.tensor([[1]], dtype=torch.long), 4097)
+        with self.assertRaisesRegex(ValueError, "batch size"):
+            self.model.generate(torch.ones((17, 1), dtype=torch.long), 1)
+
+    def test_generation_requires_boolean_sampling_mode(self):
+        with self.assertRaisesRegex(ValueError, "do_sample"):
+            self.model.generate(torch.tensor([[1]], dtype=torch.long), 1, do_sample=1)
+
+    def test_generate_batch_returns_independent_prompt_sequences(self):
+        prompts = torch.tensor([[1, 2], [3, 4]], dtype=torch.long)
+        outputs = self.model.generate_batch(prompts, max_new_tokens=2, top_k=1)
+        self.assertEqual(len(outputs), 2)
+        self.assertTrue(torch.equal(outputs[0][:2], prompts[0]))
+        self.assertTrue(torch.equal(outputs[1][:2], prompts[1]))
+        self.assertEqual([output.numel() for output in outputs], [4, 4])
+
+    def test_stream_generate_yields_incrementally_and_cancels(self):
+        prompt = torch.tensor([[5, 6]], dtype=torch.long)
+        stream = self.model.stream_generate(prompt, 4, top_k=1)
+        first = next(stream)
+        self.assertEqual(tuple(first.shape), (1, 1))
+        stream.close()
+
+        cancelled = list(self.model.stream_generate(
+            prompt, 4, top_k=1, is_cancelled=lambda: True
+        ))
+        self.assertEqual(cancelled, [])
+
+    def test_stream_generate_rejects_invalid_cancellation_callback(self):
+        with self.assertRaisesRegex(ValueError, "callable"):
+            list(self.model.stream_generate(
+                torch.tensor([[1]], dtype=torch.long), 1, is_cancelled=True
+            ))
+
+    def test_generate_batch_rejects_invalid_prompt_shape(self):
+        with self.assertRaisesRegex(ValueError, "two-dimensional"):
+            self.model.generate_batch(torch.zeros(2, dtype=torch.long), 1)
+
     def test_generation_truncates_context_but_preserves_returned_prompt(self):
         prompt = torch.randint(0, 256, (1, self.model.block_size + 3))
         generated = self.model.generate(prompt, max_new_tokens=2, top_k=1)

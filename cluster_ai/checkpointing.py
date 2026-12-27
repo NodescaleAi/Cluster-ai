@@ -112,6 +112,24 @@ def restore_rng_state(state: dict) -> None:
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
+def resolve_checkpoint(directory: str | Path, selection: str = "final",
+                      prefix: str = "cluster_ai") -> Path:
+    """Resolve an explicit best/final/latest checkpoint selection.
+
+    ``latest`` means the final checkpoint from the latest completed run in the
+    selected directory. Run directories are never searched or guessed.
+    """
+    if selection not in {"best", "final", "latest"}:
+        raise ValueError("checkpoint selection must be best, final, or latest")
+    if not isinstance(prefix, str) or not prefix or Path(prefix).name != prefix:
+        raise ValueError("checkpoint prefix must be a simple filename stem")
+    filename = f"{prefix}_best.pt" if selection == "best" else f"{prefix}.pt"
+    path = Path(directory) / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Selected {selection} checkpoint does not exist: {path}")
+    return path
+
+
 def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> dict:
     try:
         checkpoint = torch.load(path, map_location=map_location, weights_only=True)
@@ -136,8 +154,16 @@ def atomic_torch_save(payload: dict, destination: str | Path, *, overwrite: bool
         if overwrite:
             os.replace(temporary_path, path)
         else:
-            os.link(temporary_path, path)
-            temporary_path.unlink()
+            if hasattr(os, "link"):
+                os.link(temporary_path, path)
+                temporary_path.unlink()
+            else:
+                # Some Android/Termux Python builds omit hard-link support.
+                # The destination existence check above still prevents ordinary
+                # accidental replacement; os.replace keeps publication atomic.
+                if path.exists():
+                    raise FileExistsError(f"Checkpoint already exists: {path}")
+                os.replace(temporary_path, path)
     finally:
         temporary_path.unlink(missing_ok=True)
     return path

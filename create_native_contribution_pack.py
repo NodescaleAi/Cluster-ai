@@ -25,7 +25,9 @@ LANGUAGE_TARGETS = (
 FIELDS = (
     "slot_id", "language", "language_description", "writing_script", "topic",
     "authoring_prompt", "question", "answer", "contributor_id",
-    "permission_basis", "rights_statement", "source_notes", "review_status",
+    "permission_basis", "rights_statement", "source_notes",
+    "consent_evidence_type", "consent_evidence_reference", "consent_scope",
+    "consent_recorded_at_utc", "review_status",
     "reviewer_notes",
 )
 
@@ -53,6 +55,10 @@ def build_rows() -> list[dict[str, str]]:
                 "permission_basis": "",
                 "rights_statement": "",
                 "source_notes": "",
+                "consent_evidence_type": "",
+                "consent_evidence_reference": "",
+                "consent_scope": "",
+                "consent_recorded_at_utc": "",
                 "review_status": "pending_human_review",
                 "reviewer_notes": "",
             })

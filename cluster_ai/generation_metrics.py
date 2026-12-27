@@ -22,3 +22,25 @@ def generation_diagnostics(token_ids: list[int]) -> dict:
         "repeated_trigram_fraction": round(repeated_trigram_fraction, 4),
         "interpretation": "descriptive_only_not_a_semantic_quality_score",
     }
+
+
+def confidence_summary(scores: list[int]) -> dict:
+    """Summarize human 1–5 scores with a Wilson interval for score >= 4."""
+    import math
+
+    if not scores or any(type(score) is not int or not 1 <= score <= 5 for score in scores):
+        raise ValueError("scores must be a non-empty list of integers from 1 through 5")
+    count = len(scores)
+    successes = sum(score >= 4 for score in scores)
+    proportion = successes / count
+    z = 1.959963984540054
+    denominator = 1 + z * z / count
+    center = (proportion + z * z / (2 * count)) / denominator
+    margin = z * math.sqrt(proportion * (1 - proportion) / count + z * z / (4 * count * count)) / denominator
+    return {
+        "count": count,
+        "mean_score": round(sum(scores) / count, 4),
+        "score_at_least_4_fraction": round(proportion, 4),
+        "score_at_least_4_wilson_95_ci": [round(max(0.0, center - margin), 4), round(min(1.0, center + margin), 4)],
+        "interval_note": "Wilson interval describes reviewer ratings only; it is not a model confidence estimate.",
+    }

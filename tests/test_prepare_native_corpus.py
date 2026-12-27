@@ -27,6 +27,12 @@ def record(index, status="approved"):
                 "language_quality": status == "approved",
                 "rights": status == "approved",
             },
+            "review_audit": {
+                "reviewer_alias": "test-reviewer",
+                "reviewed_at_utc": "2026-12-21T10:00:00Z",
+                "decision": "approve",
+                "decision_reason": "Reviewed the synthetic fixture for the focused test.",
+            } if status == "approved" else {},
         },
         "messages": [
             {"role": "user", "content": f"Question {index}?"},

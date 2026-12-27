@@ -8,7 +8,8 @@ from import_native_contributions import convert_rows
 
 
 FIELDS = ["slot_id", "language", "writing_script", "topic", "question", "answer",
-          "contributor_id", "permission_basis", "rights_statement", "source_notes"]
+          "contributor_id", "permission_basis", "rights_statement", "source_notes",
+          "consent_evidence_type", "consent_evidence_reference", "consent_scope", "consent_recorded_at_utc"]
 
 
 def row(**overrides):
@@ -19,6 +20,8 @@ def row(**overrides):
         "contributor_id": "contributor-1", "permission_basis": "created_by_contributor",
         "rights_statement": "I wrote this answer and grant permission for project review.",
         "source_notes": "Written from my own knowledge.",
+        "consent_evidence_type": "", "consent_evidence_reference": "",
+        "consent_scope": "", "consent_recorded_at_utc": "",
     }
     value.update(overrides)
     return value
@@ -47,6 +50,21 @@ class ImportNativeContributionsTests(unittest.TestCase):
         self.assertEqual(meta["review_status"], "pending_human_review")
         self.assertEqual(meta["writing_script"], "Latin")
         self.assertEqual(meta["topic_tag_status"], "proposed_pending_human_review")
+
+    def test_explicit_consent_import_requires_and_preserves_evidence_reference(self):
+        consent = row(permission_basis="explicit_informed_consent")
+        with self.assertRaisesRegex(ValueError, "consent_evidence"):
+            self.write_sheet([consent])
+            convert_rows(self.sheet, existing=self.existing)
+        consent.update({
+            "consent_evidence_type": "signed_consent_record",
+            "consent_evidence_reference": "private-record-42",
+            "consent_scope": "use this original conversation for model training",
+            "consent_recorded_at_utc": "2026-12-20T10:00:00Z",
+        })
+        self.write_sheet([consent])
+        imported = convert_rows(self.sheet, existing=self.existing)
+        self.assertEqual(imported[0]["metadata"]["consent_evidence"]["evidence_reference"], "private-record-42")
 
     def test_rejects_hindi_written_in_latin_template_slot(self):
         self.write_sheet([row(language="hi", writing_script="Latin")])

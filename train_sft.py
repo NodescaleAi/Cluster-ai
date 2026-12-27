@@ -11,14 +11,19 @@ import json
 import math
 import os
 import random
+import shutil
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
 
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS
+from cluster_ai.checkpointing import load_checkpoint
+from cluster_ai.dataset_snapshot import capture_dataset
 from cluster_ai.early_stopping import EarlyStopping
 from cluster_ai.model import ClusterLanguageModel
+from cluster_ai.resource_preflight import estimate_required_disk_bytes
+from cluster_ai.run_events import RunEventLogger, classify_failure
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training import clip_gradients
 from cluster_ai.training_state import TrainingState
@@ -74,28 +79,34 @@ def make_windows(records: list[dict], tokenizer: ByteTokenizer, block_size: int)
     return windows
 
 
-def load_records(path: Path) -> list[dict]:
+def load_records_bytes(content: bytes, label: str) -> list[dict]:
+    """Parse a captured data snapshot without reopening its source path."""
     from validate_conversation_dataset import validate_record
 
     records = []
     seen = set()
-    for line_number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_number, raw in enumerate(content.decode("utf-8").splitlines(), 1):
         if not raw.strip():
             continue
         try:
             record = json.loads(raw)
         except json.JSONDecodeError as exc:
-            raise ValueError(f"{path}:{line_number}: invalid JSON: {exc.msg}") from exc
+            raise ValueError(f"{label}:{line_number}: invalid JSON: {exc.msg}") from exc
         errors, digest = validate_record(record, require_approved=True)
         if errors:
-            raise ValueError(f"{path}:{line_number}: " + "; ".join(errors))
+            raise ValueError(f"{label}:{line_number}: " + "; ".join(errors))
         if digest in seen:
-            raise ValueError(f"{path}:{line_number}: duplicate conversation")
+            raise ValueError(f"{label}:{line_number}: duplicate conversation")
         seen.add(digest)
         records.append(record)
     if not records:
-        raise ValueError(f"No approved conversations found in {path}")
+        raise ValueError(f"No approved conversations found in {label}")
     return records
+
+
+def load_records(path: Path) -> list[dict]:
+    """Compatibility helper for callers that only need validated records."""
+    return load_records_bytes(path.read_bytes(), str(path))
 
 
 def ensure_disjoint_splits(train_records: list[dict], validation_records: list[dict]) -> None:
@@ -223,7 +234,7 @@ def run_training(args) -> dict:
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
 
-    checkpoint = torch.load(args.init_checkpoint, map_location="cpu", weights_only=True)
+    checkpoint = load_checkpoint(args.init_checkpoint, map_location="cpu")
     model_config = checkpoint["model_config"]
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     if model_config["vocab_size"] != tokenizer.vocab_size:
@@ -232,8 +243,10 @@ def run_training(args) -> dict:
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)
     model.to(device)
 
-    train_records = load_records(args.train)
-    validation_records = load_records(args.validation)
+    train_snapshot = capture_dataset(args.train)
+    validation_snapshot = capture_dataset(args.validation)
+    train_records = load_records_bytes(train_snapshot.content, train_snapshot.path)
+    validation_records = load_records_bytes(validation_snapshot.content, validation_snapshot.path)
     ensure_disjoint_splits(train_records, validation_records)
     train_windows = make_windows(train_records, tokenizer, int(model_config["block_size"]))
     validation_windows = make_windows(validation_records, tokenizer, int(model_config["block_size"]))
@@ -248,6 +261,23 @@ def run_training(args) -> dict:
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
+    estimated_disk_bytes = estimate_required_disk_bytes(
+        parameter_count, train_snapshot.byte_count + validation_snapshot.byte_count
+    )
+    available_disk_bytes = shutil.disk_usage(output).free
+    if available_disk_bytes < estimated_disk_bytes:
+        raise OSError(
+            f"Insufficient free disk space: need approximately {estimated_disk_bytes} bytes, "
+            f"have {available_disk_bytes} bytes."
+        )
+    event_logger = RunEventLogger(output / "sft_run_events.jsonl")
+    event_logger.emit("run_started", step=0, details={
+        "train_sha256": train_snapshot.sha256,
+        "validation_sha256": validation_snapshot.sha256,
+        "device": str(device),
+        "estimated_disk_bytes": estimated_disk_bytes,
+    })
     metrics_path = output / "sft_metrics.csv"
     metrics_tmp_path = output / "sft_metrics.csv.tmp"
     best_validation = math.inf
@@ -280,11 +310,16 @@ def run_training(args) -> dict:
 
             if step % eval_interval == 0 or step == steps - 1:
                 run_state.transition("validating")
+                event_logger.emit("validation_started", step=step)
                 try:
                     val_loss, target_tokens = evaluate(model, validation_windows, batch_size, device)
-                except Exception:
+                except Exception as exc:
                     run_state.transition("failed")
+                    event_logger.emit("run_failed", step=step, details={"failure_class": classify_failure(exc), "error_type": type(exc).__name__})
                     raise
+                event_logger.emit("validation_completed", step=step, details={
+                    "validation_loss": val_loss, "validation_target_tokens": target_tokens
+                })
                 run_state.transition("training")
                 writer.writerow({
                     "step": step, "train_loss": final_train_loss,
@@ -309,11 +344,18 @@ def run_training(args) -> dict:
                             "validation_target_tokens": target_tokens,
                             "base_checkpoint": str(args.init_checkpoint),
                             "training_config": config,
+                            "dataset_snapshots": {
+                                "train_sha256": train_snapshot.sha256,
+                                "train_bytes": train_snapshot.byte_count,
+                                "validation_sha256": validation_snapshot.sha256,
+                                "validation_bytes": validation_snapshot.byte_count,
+                            },
                         },
                     })
                     temporary = output / "cluster_ai_sft_best.tmp.pt"
                     torch.save(saved, temporary)
                     temporary.replace(output / "cluster_ai_sft_best.pt")
+                    event_logger.emit("checkpoint_saved", step=step + 1, details={"selection": "best"})
                 if early_stopper is not None and early_stopper.update(val_loss):
                     stop_reason = "early_stopping_patience_exhausted"
                     break
@@ -336,6 +378,12 @@ def run_training(args) -> dict:
             "validation_windows": len(validation_windows),
             "base_checkpoint": str(args.init_checkpoint),
             "training_config": config,
+            "dataset_snapshots": {
+                "train_sha256": train_snapshot.sha256,
+                "train_bytes": train_snapshot.byte_count,
+                "validation_sha256": validation_snapshot.sha256,
+                "validation_bytes": validation_snapshot.byte_count,
+            },
         },
     })
     temporary = output / "cluster_ai_sft.tmp.pt"
@@ -350,6 +398,12 @@ def run_training(args) -> dict:
         "run_state_history": run_state.history,
         "train_conversations": len(train_records),
         "validation_conversations": len(validation_records),
+        "dataset_snapshots": {
+            "train_sha256": train_snapshot.sha256,
+            "train_bytes": train_snapshot.byte_count,
+            "validation_sha256": validation_snapshot.sha256,
+            "validation_bytes": validation_snapshot.byte_count,
+        },
         "train_windows": len(train_windows),
         "validation_windows": len(validation_windows),
         "final_train_loss": final_train_loss,
@@ -359,6 +413,9 @@ def run_training(args) -> dict:
         "metrics": str(metrics_path),
         "note": "This reports optimization metrics only; it does not establish useful assistant quality.",
     }
+    event_logger.emit("run_completed", step=completed_steps, details={
+        "best_validation_loss": best_validation, "stop_reason": stop_reason
+    })
     (output / "sft_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 

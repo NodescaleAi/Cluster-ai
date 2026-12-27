@@ -21,6 +21,8 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(report["tokens_evaluated"], len("Cluster AI evaluation text.".encode("utf-8")) - 1)
         self.assertTrue(torch.isfinite(torch.tensor(report["mean_loss"])))
         self.assertGreater(report["perplexity"], 0)
+        self.assertEqual(report["utf8_bytes"], len("Cluster AI evaluation text.".encode("utf-8")))
+        self.assertEqual(report["unicode_characters"], len("Cluster AI evaluation text."))
 
     def test_short_text_is_rejected(self):
         with self.assertRaises(ValueError):

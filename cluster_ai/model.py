@@ -6,6 +6,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from cluster_ai.generation_limits import validate_generation_request
+
 
 class CausalSelfAttention(nn.Module):
     def __init__(self, n_embd: int, n_head: int, dropout: float):
@@ -142,6 +144,7 @@ class ClusterLanguageModel(nn.Module):
         top_k: int | None = 40,
         repetition_penalty: float = 1.08,
         stop_sequences: list[list[int]] | None = None,
+        do_sample: bool = True,
     ) -> torch.Tensor:
         """Generate tokens and stop when any configured token sequence appears."""
         if not isinstance(idx, torch.Tensor) or idx.ndim != 2 or idx.size(0) < 1 or idx.size(1) < 1:
@@ -152,12 +155,15 @@ class ClusterLanguageModel(nn.Module):
             raise ValueError("idx contains token IDs outside the model vocabulary.")
         if isinstance(max_new_tokens, bool) or type(max_new_tokens) is not int or max_new_tokens < 0:
             raise ValueError("max_new_tokens must be a non-negative integer.")
+        validate_generation_request(idx.size(1), max_new_tokens, idx.size(0))
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(float(temperature)) or temperature <= 0:
             raise ValueError("temperature must be a finite number greater than zero.")
         if top_k is not None and (type(top_k) is not int or top_k < 1):
             raise ValueError("top_k must be a positive integer or None.")
         if isinstance(repetition_penalty, bool) or not isinstance(repetition_penalty, (int, float)) or not math.isfinite(float(repetition_penalty)) or repetition_penalty < 1.0:
             raise ValueError("repetition_penalty must be finite and at least 1.0.")
+        if type(do_sample) is not bool:
+            raise ValueError("do_sample must be a boolean.")
         if stop_sequences is not None:
             if not isinstance(stop_sequences, list):
                 raise ValueError("stop_sequences must be a list of token-ID lists.")
@@ -187,8 +193,11 @@ class ClusterLanguageModel(nn.Module):
                 threshold = torch.topk(next_logits, top_k, dim=-1).values[:, -1, None]
                 next_logits = next_logits.masked_fill(next_logits < threshold, float("-inf"))
 
-            probabilities = F.softmax(next_logits, dim=-1)
-            next_token = torch.multinomial(probabilities, num_samples=1)
+            if do_sample:
+                probabilities = F.softmax(next_logits, dim=-1)
+                next_token = torch.multinomial(probabilities, num_samples=1)
+            else:
+                next_token = torch.argmax(next_logits, dim=-1, keepdim=True)
             idx = torch.cat((idx, next_token), dim=1)
 
             if stop_sequences:
@@ -199,3 +208,63 @@ class ClusterLanguageModel(nn.Module):
                     ):
                         return idx
         return idx
+
+    @torch.no_grad()
+    def generate_batch(
+        self,
+        prompts: torch.Tensor,
+        max_new_tokens: int,
+        temperature: float = 1.0,
+        top_k: int | None = 40,
+        repetition_penalty: float = 1.08,
+        stop_sequences: list[list[int]] | None = None,
+        do_sample: bool = True,
+    ) -> list[torch.Tensor]:
+        """Generate each prompt independently and return variable-length rows.
+
+        ``generate`` uses a dense tensor and therefore stops the whole batch when
+        any row matches a stop sequence. This method keeps each row independent,
+        which is useful when stop conditions produce different output lengths.
+        """
+        if not isinstance(prompts, torch.Tensor) or prompts.ndim != 2 or prompts.size(0) < 1:
+            raise ValueError("prompts must be a non-empty two-dimensional token tensor.")
+        validate_generation_request(prompts.size(1), max_new_tokens, prompts.size(0))
+        return [
+            self.generate(
+                prompts[index:index + 1], max_new_tokens, temperature, top_k,
+                repetition_penalty, stop_sequences, do_sample,
+            )[0]
+            for index in range(prompts.size(0))
+        ]
+
+    def stream_generate(
+        self,
+        prompt: torch.Tensor,
+        max_new_tokens: int,
+        temperature: float = 1.0,
+        top_k: int | None = 40,
+        repetition_penalty: float = 1.08,
+        stop_sequences: list[list[int]] | None = None,
+        is_cancelled=None,
+        do_sample: bool = True,
+    ):
+        """Yield one generated token at a time and stop promptly on cancellation."""
+        if is_cancelled is not None and not callable(is_cancelled):
+            raise ValueError("is_cancelled must be callable or None.")
+        current = prompt
+        for _ in range(max_new_tokens):
+            if is_cancelled is not None and is_cancelled():
+                return
+            updated = self.generate(
+                current, 1, temperature, top_k, repetition_penalty, stop_sequences,
+                do_sample,
+            )
+            token = updated[:, -1:]
+            current = torch.cat((current, token), dim=1)
+            yield token
+            if stop_sequences and any(
+                current.size(1) >= len(stop)
+                and torch.equal(current[0, -len(stop):], torch.tensor(stop, device=current.device))
+                for stop in stop_sequences
+            ):
+                return

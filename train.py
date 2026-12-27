@@ -3,10 +3,10 @@
 import argparse
 import csv
 from datetime import datetime, timezone
-import hashlib
 import json
 import math
 import random
+import shutil
 from pathlib import Path
 
 import torch
@@ -15,11 +15,14 @@ from cluster_ai.checkpointing import (
     atomic_json_save, atomic_torch_save, capture_rng_state, checkpoint_metadata,
     restore_rng_state, sha256_file, stable_json_sha256, validate_resume_payload,
 )
+from cluster_ai.dataset_snapshot import capture_dataset
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
 from cluster_ai.training_config import validate_training_config
 from cluster_ai.training import clip_gradients
 from cluster_ai.schedule import cosine_warmup_learning_rate
+from cluster_ai.resource_preflight import estimate_required_disk_bytes
+from cluster_ai.run_events import RunEventLogger, classify_failure
 
 
 def load_config(path: str) -> dict:
@@ -80,13 +83,11 @@ def main() -> None:
             raise ValueError("Dataset manifest ID does not match the training config.")
         if not data_manifest.get("training_ready"):
             raise ValueError("Dataset manifest is not marked training_ready; refusing to train.")
-        corpus_bytes = Path(config["data_path"]).read_bytes()
-        if hashlib.sha256(corpus_bytes).hexdigest() != data_manifest.get("corpus_sha256"):
-            raise ValueError("Prepared corpus hash does not match its provenance manifest.")
-
     corpus_path = Path(config["data_path"])
-    corpus_bytes = corpus_path.read_bytes()
-    corpus_sha256 = hashlib.sha256(corpus_bytes).hexdigest()
+    expected_corpus_hash = data_manifest.get("corpus_sha256") if data_manifest else None
+    dataset_snapshot = capture_dataset(corpus_path, expected_corpus_hash)
+    corpus_bytes = dataset_snapshot.content
+    corpus_sha256 = dataset_snapshot.sha256
     text = corpus_bytes.decode("utf-8")
     if not text.strip():
         raise ValueError("Training corpus is empty. Prepare a UTF-8 text corpus first.")
@@ -159,8 +160,17 @@ def main() -> None:
     base_lr = float(config["learning_rate"])
 
 
+    parameter_count = sum(parameter.numel() for parameter in model.parameters())
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
+    estimated_disk_bytes = estimate_required_disk_bytes(parameter_count, len(corpus_bytes))
+    available_disk_bytes = shutil.disk_usage(output_dir).free
+    if available_disk_bytes < estimated_disk_bytes:
+        raise OSError(
+            f"Insufficient free disk space: need approximately {estimated_disk_bytes} bytes, "
+            f"have {available_disk_bytes} bytes."
+        )
+    event_logger = RunEventLogger(output_dir / "run_events.jsonl")
     log_path = output_dir / "metrics.csv"
     is_resuming = args.resume is not None
     start_step = 0
@@ -194,7 +204,6 @@ def main() -> None:
         restore_rng_state(resume_payload["rng_state"])
         if start_step > max_steps:
             raise ValueError("Resume checkpoint is beyond configured max_steps.")
-    parameter_count = sum(parameter.numel() for parameter in model.parameters())
     manifest_path = output_dir / "training_run.json"
     now = datetime.now(timezone.utc).isoformat()
     if is_resuming and manifest_path.is_file():
@@ -241,6 +250,9 @@ def main() -> None:
         atomic_json_save(manifest, manifest_path)
 
     update_run_manifest("running", start_step)
+    event_logger.emit("run_resumed" if is_resuming else "run_started", step=start_step,
+                      details={"corpus_sha256": corpus_sha256, "device": str(device),
+                               "estimated_disk_bytes": estimated_disk_bytes})
 
     print(f"Tokenizer: UTF-8 bytes ({tokenizer.vocab_size} tokens)")
     print(f"Parameters: {parameter_count:,}")
@@ -264,7 +276,16 @@ def main() -> None:
                 group["lr"] = current_lr
 
             if step % eval_interval == 0 or step == max_steps - 1:
-                metrics = estimate_loss()
+                event_logger.emit("validation_started", step=step)
+                try:
+                    metrics = estimate_loss()
+                except Exception as exc:
+                    event_logger.emit("run_failed", step=step, details={
+                        "failure_class": classify_failure(exc), "error_type": type(exc).__name__
+                    })
+                    update_run_manifest("failed", step)
+                    raise
+                event_logger.emit("validation_completed", step=step, details=metrics)
                 print(
                     f"step {step:>5} | train {metrics['train']:.4f} | "
                     f"validation {metrics['validation']:.4f} | lr {current_lr:.6g}"
@@ -300,6 +321,7 @@ def main() -> None:
                         overwrite=(args.overwrite_checkpoints or is_resuming or best_checkpoint_written),
                     )
                     best_checkpoint_written = True
+                    event_logger.emit("checkpoint_saved", step=step, details={"selection": "best"})
 
             xb, yb = get_batch(train_data)
             _, loss = model(xb, yb)
@@ -348,6 +370,7 @@ def main() -> None:
     )
 
     update_run_manifest("completed", max_steps, finished=True)
+    event_logger.emit("run_completed", step=max_steps, details={"best_validation_loss": best_val})
 
     print(f"Training finished. Best validation loss: {best_val:.4f}")
     print(f"Final checkpoint: {output_dir / 'cluster_ai.pt'}")

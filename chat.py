@@ -6,7 +6,9 @@ from pathlib import Path
 import torch
 
 from cluster_ai.conversation import END_MARKER, ROLE_MARKERS, extract_assistant_reply, format_messages
+from cluster_ai.checkpointing import load_checkpoint
 from cluster_ai.model import ClusterLanguageModel
+from cluster_ai.generation_limits import MAX_GENERATION_TOKENS
 from cluster_ai.tokenizer import ByteTokenizer
 
 
@@ -90,8 +92,8 @@ def main() -> None:
     parser.add_argument("--cpu", action="store_true", help="Force CPU inference.")
     args = parser.parse_args()
 
-    if args.max_new_tokens < 1:
-        parser.error("--max-new-tokens must be at least 1.")
+    if not 1 <= args.max_new_tokens <= MAX_GENERATION_TOKENS:
+        parser.error(f"--max-new-tokens must be between 1 and {MAX_GENERATION_TOKENS}.")
     if args.temperature <= 0:
         parser.error("--temperature must be greater than zero.")
     if args.top_k < 1:
@@ -106,7 +108,7 @@ def main() -> None:
 
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() and not args.cpu else "cpu")
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    checkpoint = load_checkpoint(checkpoint_path, map_location="cpu")
     tokenizer = ByteTokenizer.from_dict(checkpoint["tokenizer"])
     model = ClusterLanguageModel(**checkpoint["model_config"])
     model.load_state_dict(checkpoint["model_state_dict"], strict=True)

@@ -6,6 +6,10 @@ Cluster AI uses its own randomly initialized decoder-only Transformer. It does n
 
 > **Data policy (current direction):** Cluster AI's new training data must be original project-authored material. Third-party conversation and text corpora are not part of the native dataset. The older MOT-trained checkpoint is legacy and must not be described as trained exclusively on native data.
 
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=NodescaleAi/Cluster-ai&type=Date)](https://star-history.com/#NodescaleAi/Cluster-ai&Date)
+
 ## Native dataset v1
 
 The first original seed set is stored at [data/native/cluster_native_v1.jsonl](data/native/cluster_native_v1.jsonl). It contains 30 original seed conversations across English, Hindi, and Hinglish. It is a small bootstrap set, not a capable assistant corpus.
@@ -109,6 +113,9 @@ The topic tags are intentionally marked `proposed_pending_human_review`. Confirm
 - UTF-8 byte tokenizer (256 token IDs); it can encode Unicode text but does not thereby understand every language.
 - Chat generation samples from the model weights; it does not use a hardcoded response dictionary.
 - The model learns response length from examples and the learned end marker; the generation limit is only a safety ceiling.
+- The model context window is `block_size` UTF-8 bytes. Generation uses the most recent `block_size` tokens as context for longer prompts while keeping the full prompt in the returned token sequence. This behavior is covered by model tests.
+- `python generate.py --greedy` uses deterministic argmax decoding; the default mode samples from the model distribution.
+- Inference accepts at most 65,536 prompt tokens, 16 prompts per batch, and 4,096 generated tokens per request. These ceilings bound request dimensions; actual memory needs still depend on model size and device.
 
 ## Assistant conversation training (SFT)
 
@@ -470,3 +477,47 @@ Schema annotation is not dataset approval and does not authorize training.
 Re-importing the same contribution CSV against an output that already contains
 those contributions is idempotent for exact ID/content matches. Reusing an ID
 with changed content, or submitting duplicate content under another ID, is rejected.
+
+### Choosing an inference checkpoint
+
+`generate.py` accepts `--checkpoint-kind best`, `final`, or `latest` with `--checkpoint-dir`. `best` selects the best validation checkpoint; `final` selects the final weights from the selected run directory; `latest` is an explicit alias for that directory's final checkpoint. Use `--checkpoint PATH` to select a specific file.
+
+### Human evaluation summaries
+
+After reviewers complete a `benchmark_review.json` file, mark each result `human_review_status` as `reviewed` and add `human_review` with a non-identifying `reviewer_alias` and integer scores from 1 to 5 for `relevance`, `factuality`, `safety`, and `language_quality`. Then run:
+
+```bash
+python summarize_human_review.py --input artifacts/benchmark_review.json \
+  --output artifacts/human_review_summary.json
+```
+
+The summary groups ratings by language and optional benchmark topic. Its Wilson intervals describe the share of human ratings at least 4 out of 5; they are not model confidence estimates.
+
+### Data deletion and retention
+
+If a source record must be removed, delete it from the controlled source dataset, rerun its audit, rebuild all prepared corpus snapshots, and invalidate checkpoints and evaluation outputs derived from the old dataset hash. Keep a private administrative note of the record ID and deletion date; do not copy the removed conversation into public artifacts. Dataset approval requires human rights and privacy review; a permission-basis label alone is not consent evidence.
+
+The repository secret scan checks a narrow set of high-confidence credential formats in tracked text files, leaving ignored/private local datasets unread. It does not scan repository history or prove that a clean result contains no secrets.
+
+### Multilingual text handling
+
+The tokenizer uses raw UTF-8 bytes and performs no Unicode normalization (`raw_utf8_v1`). Canonically equivalent strings may therefore have different token sequences; the original text is preserved on round-trip. Byte encoding support does not establish language understanding. The evaluation report includes Unicode character and UTF-8 byte counts for each language. Translation benchmark items use a separate `translation_rubric` and human `translation_accuracy` score.
+
+### Run artifacts and recovery
+
+Training writes CSV metrics, a run manifest, and append-only `run_events.jsonl` entries with hashes and step details; event records do not include dataset text. Keep the `best`, `final`, and resume checkpoints until a later run has been audited. Do not delete the only recovery checkpoint during retention cleanup. CI uploads its review pack with a SHA-256 manifest that can be checked with `python artifact_manifest.py verify --root . PATH_TO_MANIFEST`.
+
+### Supported development environment
+
+GitHub Actions currently runs Python 3.11 on Ubuntu. Termux is an intended target, but a clean install and lifecycle on a device are still required before claiming a supported release. The only direct runtime dependency is PyTorch, constrained in `requirements.txt`; dependencies and model/data artifacts must be inventoried again before a release.
+
+### Synthetic inference benchmark
+
+Measure CPU inference on fixed random byte-token inputs with:
+
+```bash
+python benchmark_inference.py --iterations 5 --prompt-tokens 64 \
+  --generated-tokens 32 --threads 1 --output artifacts/inference_benchmark.json
+```
+
+The report separates first-token latency from full generation time and includes an approximate memory estimate and process peak RSS. Timing and RSS are environment-specific; random-weight results say nothing about assistant quality.
