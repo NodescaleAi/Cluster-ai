@@ -2,6 +2,10 @@
 
 The registry records per-example source, evidence references, permitted use scopes, and review decisions. It does not prove that evidence is authentic or provide a legal opinion.
 
+## Original project-owner seeds: internal training only
+
+For `cluster_native_v1.jsonl`, the repository contains a project-owner approval and an explicit internal-training-only restriction. `prepare_owner_authorized_training.py` maps that existing approval into a separate local training copy and registry. The registry accepts this owner authorization only for exact original Cluster AI seed records and the `internal_training` scope. It does not authorize redistribution of the source dataset or release of model weights. Contributor, third-party, and AI-generated candidate records continue to require independent evidence review.
+
 ## Create a registry
 
 ~~~bash

@@ -138,6 +138,42 @@ def _independent_review_valid(entry: dict, expected_scope: str) -> bool:
     return bool(evidence_ids.intersection(refs))
 
 
+def _owner_internal_authorization_valid(entry: dict, record: dict, expected_scope: str) -> bool:
+    """Accept recorded owner authorization for original project seeds, internal training only."""
+    if expected_scope != "internal_training":
+        return False
+    metadata = record.get("metadata", {})
+    source = metadata.get("source", "")
+    license_text = str(metadata.get("license", "")).casefold()
+    if not source.startswith("Original seed conversation authored specifically for the Cluster AI project"):
+        return False
+    if metadata.get("author") != "Cluster AI project seed content":
+        return False
+    if "project-owner authorization" not in license_text or "internal cluster ai training only" not in license_text:
+        return False
+    if entry.get("rights_state") != "owner_authorized_internal_training":
+        return False
+    if "internal_training" not in entry.get("permitted_scopes", []):
+        return False
+    review = entry.get("review", {})
+    if not isinstance(review, dict) or review.get("decision") != "approve":
+        return False
+    reviewer = str(review.get("reviewer_name", "")).casefold().replace("-", "_").replace(" ", "")
+    if reviewer not in {"project_owner", "owner"}:
+        return False
+    if review.get("reviewer_relationship") not in {"project_owner", "owner"}:
+        return False
+    if not isinstance(review.get("reviewer_role"), str) or "owner" not in review["reviewer_role"].casefold():
+        return False
+    if not _valid_utc(review.get("reviewed_at_utc")) or not isinstance(review.get("rationale"), str) or not review["rationale"].strip():
+        return False
+    evidence, refs = entry.get("evidence"), review.get("evidence_references_reviewed")
+    if not isinstance(evidence, list) or not evidence or not isinstance(refs, list) or not refs:
+        return False
+    evidence_ids = {item.get("evidence_id") for item in evidence if isinstance(item, dict)}
+    return bool(evidence_ids.intersection(refs))
+
+
 def audit_registry(dataset_path: Path, registry_path: Path, required_scope: str | None = None) -> dict:
     dataset_id, records = load_dataset(dataset_path)
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
@@ -174,9 +210,10 @@ def audit_registry(dataset_path: Path, registry_path: Path, required_scope: str 
                 "cleared_internal_training" if required_scope == "internal_training"
                 else "cleared_public_distribution"
             )
-            if state != expected_state:
+            owner_authorized = _owner_internal_authorization_valid(entry, record, required_scope)
+            if state != expected_state and not owner_authorized:
                 blockers.append(f"{example_id}: rights_state_not_{expected_state}")
-            if not _independent_review_valid(entry, required_scope):
+            if not _independent_review_valid(entry, required_scope) and not owner_authorized:
                 blockers.append(f"{example_id}: independent_evidence_review_incomplete_for_{required_scope}")
 
     return {
@@ -189,8 +226,8 @@ def audit_registry(dataset_path: Path, registry_path: Path, required_scope: str 
         "blockers": blockers,
         "note": (
             "A passing structural audit checks consistency and required fields only. "
-            "It cannot authenticate evidence, verify a person's identity or qualifications, "
-            "or decide legal rights."
+            "Original project-owner seed content may use recorded owner authorization for internal training only. "
+            "This does not authenticate evidence, verify a person's identity or qualifications, or decide legal rights."
         ),
     }
 

@@ -42,3 +42,7 @@ benchmarks/private/
 
 # Private supervised fine-tuning splits and manifests
 data/sft/
+
+# Local owner-authorized training copies and corpus snapshots
+/data/native/*.training.jsonl
+/data/native/native_pretrain.txt

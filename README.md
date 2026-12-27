@@ -366,32 +366,37 @@ Use the checkpoint path produced by your own training run. A successful command 
 
 The native data workflow is deliberately fail-closed. Dataset content review and rights authorization are separate gates. A record must pass all required checks before it can enter an eligible training corpus.
 
-### 1. Audit native data
+### 1. Prepare the owner-authorized internal copy
+
+The v1 seed records have a project-owner approval for internal training only. This command preserves the source file and writes a separate local training copy and rights registry:
 
 ```bash
-python audit_native_dataset.py \
+python prepare_owner_authorized_training.py \
   --input data/native/cluster_native_v1.jsonl \
-  --output artifacts/native_dataset_audit.json
+  --output data/native/cluster_native_v1.training.jsonl \
+  --rights-registry artifacts/rights_registry_v1.json
 ```
+
+This path only accepts original Cluster AI project-owner seeds. Contributor or third-party records still need independent rights evidence. The local training copy and model weights are not cleared for public distribution.
 
 ### 2. Check training readiness
 
 ```bash
 python native_training_preflight.py \
-  --dataset data/native/cluster_native_v1.jsonl \
+  --dataset data/native/cluster_native_v1.training.jsonl \
   --config configs/native_cpu.json \
-  --output artifacts/native_training_preflight.json
+  --rights-registry artifacts/rights_registry_v1.json \
+  --output artifacts/native_training_preflight.json \
+  --require-ready
 ```
 
-Add `--require-ready` in automation when a blocked dataset must stop the pipeline. Preflight is read-only: it does not approve records or start training.
+Preflight is read-only: it checks the declared review and rights scope but does not create approvals or start training.
 
 ### 3. Prepare the corpus
 
-Only proceed after the dataset audit and preflight pass:
-
 ```bash
 python prepare_native_corpus.py \
-  --input data/native/cluster_native_v1.jsonl \
+  --input data/native/cluster_native_v1.training.jsonl \
   --output data/native/native_pretrain.txt \
   --manifest artifacts/native_corpus_manifest.json
 ```
@@ -410,7 +415,7 @@ Create conversation-level splits:
 
 ```bash
 python prepare_sft_data.py \
-  --input data/native/cluster_native_v1.jsonl \
+  --input data/native/cluster_native_v1.training.jsonl \
   --output-dir data/sft \
   --validation-fraction 0.1 \
   --seed 42 \

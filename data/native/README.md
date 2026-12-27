@@ -4,6 +4,7 @@
 - 30 original seed conversations: 15 English, 10 Hindi, 5 Hinglish.
 - The v1 set has project-owner accepted preliminary screening metadata for internal training only. This is not independent legal or factual verification.
 - Do not redistribute the v1 records or claim broad language capability from this small set.
+- The owner authorization is limited to internal Cluster AI training. Generate the local training copy with `prepare_owner_authorized_training.py`; it does not grant dataset or model-weight public release.
 
 ## v2 candidate expansion
 - `cluster_native_v2_candidates.jsonl`: 51 new original AI-generated draft conversations (25 English, 15 Hindi, 11 Hinglish).
