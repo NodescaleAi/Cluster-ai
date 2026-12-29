@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "packaging/termux/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,7 +28,17 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload website
+      - name: Build Termux package for APT repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils gnupg
+          bash packaging/termux/build-deb.sh dist
+      - name: Publish signed Termux APT repository when signing secret is configured
+        env:
+          TERMUX_REPO_SIGNING_KEY: ${{ secrets.TERMUX_REPO_SIGNING_KEY }}
+          TERMUX_REPO_SIGNING_PASSPHRASE: ${{ secrets.TERMUX_REPO_SIGNING_PASSPHRASE }}
+        run: bash packaging/termux/publish-apt-repo.sh web/apt dist/cluster-ai_0.1.0_all.deb
+      - name: Upload website and package repository
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
