@@ -36,6 +36,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_training_recovery.py' -v
       - name: Validate held-out Python assistant prompts
         run: python -m scripts.validate_python_assistant_prompts
+      - name: Validate Cluster Flash multi-capability evaluation candidates
+        run: python -m scripts.validate_cluster_flash_capabilities
       - name: Check evaluation comparison CLI
         run: python compare_evaluations.py --help
       - name: Check multilingual demo evaluator CLI
