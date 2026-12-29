@@ -35,9 +35,9 @@ def run_cycle(dataset: Path, rights_registry: Path, preflight_config: Path,
          "--seed", "42", "--stratify-language"])
     evaluate_command = [sys.executable, "evaluate_generation.py", "--checkpoint",
                         str(base_checkpoint), "--benchmark", str(benchmark),
-                        "--output", str(before_report), "--cpu" if cpu else "--seed", "42"]
+                        "--output", str(before_report), "--seed", "42"]
     if cpu:
-        evaluate_command = [item for item in evaluate_command if item != "--seed"] + ["--seed", "42"]
+        evaluate_command.append("--cpu")
     run(evaluate_command)
 
     sft_command = [sys.executable, "train_sft.py", "--init-checkpoint",
