@@ -436,6 +436,10 @@ python train_sft.py \
 
 The SFT pipeline masks user/system prompt tokens and trains on assistant response tokens. Its windowing logic carries context across windows while supervising each target byte once.
 
+## Initial synthetic teacher-data seed
+
+An initial eight-conversation candidate seed is stored at `data/native/cluster_flash_teacher_candidates_seed_v1.jsonl`. It covers everyday conversation, general knowledge, writing, mathematics, logic, programming, debugging and multilingual dialogue across English, Hindi and Hinglish. Provenance identifies GPT-6 as the drafting teacher. Every record remains `pending_human_review`; rights review is also pending, so this file is **not training-eligible**. CI runs the structural and coverage audit without approving the records.
+
 ## Cluster Flash unified training pipeline
 
 The repository now contains executable components for the five-stage workflow:
