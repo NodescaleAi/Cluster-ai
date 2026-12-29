@@ -440,7 +440,7 @@ The SFT pipeline masks user/system prompt tokens and trains on assistant respons
 
 The repository now contains executable components for the five-stage workflow:
 
-1. **Teacher-generated synthetic conversations** — `scripts/generate_teacher_conversations.py` calls a configurable OpenAI-compatible teacher endpoint and writes multilingual, multi-topic candidate conversations. Candidates are always marked pending human review and pending rights review.
+1. **Teacher-generated synthetic conversations** — `scripts/generate_teacher_conversations.py` calls a configurable OpenAI-compatible teacher endpoint and writes multilingual, multi-topic candidate conversations; `scripts/audit_teacher_candidates.py` audits topic/language coverage. Candidates are always marked pending human review and pending rights review.
 2. **Supervised fine-tuning (SFT)** — `train_sft.py` trains only on approved assistant response tokens, using conversation-level train/validation splits from `prepare_sft_data.py`.
 3. **Reasoning and coding datasets** — the teacher generator cycles through mathematics, logic, programming, debugging, general knowledge, writing and conversation domains. The existing capability evaluation suite remains separate from training data.
 4. **Preference training** — `train_preference.py` implements DPO over chosen/rejected answers. It requires approved preference records and a rights registry cleared for internal training.
