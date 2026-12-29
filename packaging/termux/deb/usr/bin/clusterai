@@ -1,0 +1,15 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+PREFIX="/data/data/com.termux/files/usr"
+APP_DIR="$PREFIX/share/clusterai"
+PYTHON="${PYTHON:-python}"
+if [ "${1:-}" = "--doctor" ]; then
+  shift
+  exec "$PYTHON" "$APP_DIR/termux_doctor.py" --app-dir "$APP_DIR" "$@"
+fi
+if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
+  echo "PyTorch is missing. Install the Termux python-torch package." >&2
+  exit 2
+fi
+CHECKPOINT="${CLUSTERAI_CHECKPOINT:-$HOME/.clusterai/cluster_ai.pt}"
+exec "$PYTHON" "$APP_DIR/chat.py" --checkpoint "$CHECKPOINT" "$@"
