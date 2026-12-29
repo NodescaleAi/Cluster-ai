@@ -50,6 +50,14 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_evaluate_generation.py' -v
       - name: Check training run audit CLI
         run: python audit_training_run.py --help
+      - name: Check teacher-data generator CLI
+        run: python scripts/generate_teacher_conversations.py --help
+      - name: Check preference-training CLI
+        run: python train_preference.py --help
+      - name: Check iterative improvement-cycle CLI
+        run: python scripts/run_improvement_cycle.py --help
+      - name: Test teacher-data and preference-training components
+        run: python -m unittest tests.test_cluster_flash_training_pipeline -v
       - name: Smoke-test Transformer forward, backward, and generation
         run: python -m scripts.smoke_test_model
       - name: Audit model initialization and parameter counts
