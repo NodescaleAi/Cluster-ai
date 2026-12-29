@@ -13,12 +13,30 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Python for checkpoint-backed inference smoke test
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install model runtime dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Download latest successful native SFT checkpoint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python packaging/termux/download_checkpoint.py
+      - name: Load checkpoint and generate a real model response
+        run: |
+          printf 'Hello Cluster AI\n/exit\n' | python chat.py \\
+            --checkpoint "$HOME/.clusterai/cluster_ai.pt" \\
+            --cpu --max-new-tokens 32 | tee artifacts/termux_inference_smoke.txt
+          grep -q 'Cluster AI terminal chat' artifacts/termux_inference_smoke.txt
+          grep -q 'Cluster AI:' artifacts/termux_inference_smoke.txt
       - name: Build Termux .deb
         run: |
           sudo apt-get update
