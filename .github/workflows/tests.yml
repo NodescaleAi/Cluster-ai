@@ -34,6 +34,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run synthetic training recovery integration test
         run: python -m unittest discover -s tests -p 'test_training_recovery.py' -v
+      - name: Validate held-out Python assistant prompts
+        run: python -m scripts.validate_python_assistant_prompts
       - name: Check evaluation comparison CLI
         run: python compare_evaluations.py --help
       - name: Check multilingual demo evaluator CLI
