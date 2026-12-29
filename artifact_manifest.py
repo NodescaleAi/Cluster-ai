@@ -59,7 +59,7 @@ def main() -> int:
     create.add_argument("paths", nargs="+")
     verify = sub.add_parser("verify")
     verify.add_argument("--root", type=Path, default=Path("."))
-    verify.add_argument("manifest", type=Path, required=True)
+    verify.add_argument("manifest", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "create":
