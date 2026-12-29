@@ -32,6 +32,7 @@ jobs:
         run: python packaging/termux/download_checkpoint.py
       - name: Load checkpoint and generate a real model response
         run: |
+          mkdir -p artifacts
           printf 'Hello Cluster AI\n/exit\n' | python chat.py \\
             --checkpoint "$HOME/.clusterai/cluster_ai.pt" \\
             --cpu --max-new-tokens 32 | tee artifacts/termux_inference_smoke.txt
