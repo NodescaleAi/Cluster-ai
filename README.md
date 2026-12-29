@@ -436,6 +436,18 @@ python train_sft.py \
 
 The SFT pipeline masks user/system prompt tokens and trains on assistant response tokens. Its windowing logic carries context across windows while supervising each target byte once.
 
+## Cluster Flash unified training pipeline
+
+The target improvement loop has five stages:
+
+1. **Teacher-generated synthetic conversations** — create diverse, provenance-tracked examples for natural dialogue, knowledge, multilingual interaction, maths, logic and programming.
+2. **Supervised fine-tuning (SFT)** — teach natural assistant responses using approved instruction and conversation examples.
+3. **Reasoning and coding datasets** — add reviewed maths, logic, programming, debugging and explanation tasks.
+4. **Preference training** — compare candidate answers and train toward responses that are more correct, clear, relevant and helpful (for example, a validated DPO stage).
+5. **Repeated evaluation and training** — evaluate a fixed held-out suite, analyze failures, improve approved data, train a candidate and compare it against the baseline.
+
+This is the target pipeline, not a claim that all five stages are already implemented. Teacher-generated examples still require quality review, provenance and the repository's rights/preflight checks. See [Cluster Flash Unified Training Pipeline](docs/CLUSTER_FLASH_TRAINING_PIPELINE.md) for the detailed design and readiness rules.
+
 ## Evaluation
 
 Evaluation is separate from training. Keep held-out prompts and reference answers out of training files.
