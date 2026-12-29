@@ -56,6 +56,14 @@ jobs:
         run: python scripts/audit_teacher_candidates.py --help
       - name: Audit GPT-6 teacher candidate seed without approving it
         run: python scripts/audit_teacher_candidates.py --input data/native/cluster_flash_teacher_candidates_seed_v1.jsonl --output artifacts/cluster_flash_teacher_candidate_seed_audit.json
+      - name: Export GPT-6 teacher candidate seed for human review
+        run: |
+          python review_native_dataset.py export \
+            --input data/native/cluster_flash_teacher_candidates_seed_v1.jsonl \
+            --output artifacts/cluster_flash_teacher_candidate_seed_review.csv
+          python -m scripts.verify_native_review_pack \
+            --input data/native/cluster_flash_teacher_candidates_seed_v1.jsonl \
+            --sheet artifacts/cluster_flash_teacher_candidate_seed_review.csv
       - name: Check preference-training CLI
         run: python train_preference.py --help
       - name: Check iterative improvement-cycle CLI
@@ -160,6 +168,8 @@ jobs:
             artifacts/native_v3_preliminary_screening_audit.json
             artifacts/native_corpus_quality_audit.json
             artifacts/native_conversation_quality.json
+            artifacts/cluster_flash_teacher_candidate_seed_audit.json
+            artifacts/cluster_flash_teacher_candidate_seed_review.csv
             artifacts/dependency_inventory.json
             artifacts/ci_artifact_manifest.json
           if-no-files-found: error
