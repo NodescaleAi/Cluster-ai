@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# User-facing Codex-style launcher alias.
+set -eu
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+exec "$PREFIX/bin/clusterai" "$@"
