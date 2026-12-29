@@ -1,12 +1,12 @@
 # Cluster Flash — Unified Training Pipeline
 
-This document defines the planned training and improvement loop for Cluster Flash, the unified general-purpose assistant model in Cluster AI.
+This document describes the five-stage training and improvement loop for Cluster Flash, the unified general-purpose assistant model in Cluster AI.
 
 ## Goal
 
 Train one shared model to handle natural conversation, explanations, coding, mathematics, logic, and multilingual interaction. These are capabilities of one assistant, not separate bots.
 
-The current repository model is a small random-initialized decoder-only Transformer with a byte-level tokenizer. This pipeline is a development plan and specification; it does not mean every stage is implemented or that current checkpoints already have these capabilities.
+The current repository model is a small random-initialized decoder-only Transformer with a byte-level tokenizer. Executable pipeline components are now present, but their existence does not mean data has been generated, training has run, or current checkpoints have acquired these capabilities.
 
 ## Five-stage training loop
 
@@ -94,6 +94,18 @@ A training run must pass the repository's existing dataset audit, content review
 
 ## Implementation status
 
-This is the target pipeline specification. The repository already has experimental native pretraining, assistant SFT, data audits, rights preflight and evaluation tooling. Teacher-data generation, domain-balanced large-scale training, preference optimization, and the complete automated iterative loop are **planned work**, not claims of completed implementation.
+| Stage | Repository implementation | What remains |
+|---|---|---|
+| Teacher-generated conversations | `scripts/generate_teacher_conversations.py` calls an OpenAI-compatible teacher endpoint and writes pending candidates with provenance | Configure an available teacher endpoint; generate data; review quality and rights |
+| SFT | `prepare_sft_data.py` and `train_sft.py` provide conversation-level splits and assistant-token-masked training | Run on a sufficiently large approved corpus and measure capability |
+| Reasoning and coding | Teacher generation cycles through maths, logic, programming, debugging and explanation domains; capability evaluation prompts are separate | Expand reviewed domain data and verify code/math answers |
+| Preference training | `train_preference.py` implements DPO with a frozen reference model and internal-training rights-registry gate | Create and approve preference pairs; run DPO; evaluate for regressions |
+| Repeated improvement | `scripts/run_improvement_cycle.py` performs preflight, SFT, before/after held-out response capture and creates a candidate checkpoint | Human-review outputs, correct weak areas, and repeat; no automatic promotion |
+
+The teacher generator defaults to a local OpenAI-compatible endpoint at `http://127.0.0.1:8000/v1/chat/completions`. Configure `CLUSTERAI_TEACHER_ENDPOINT`, `CLUSTERAI_TEACHER_MODEL`, and optionally `CLUSTERAI_TEACHER_API_KEY`. It does not bundle a teacher model or silently download one. Generated records are always pending and cannot pass the training gates without separate review and rights clearance.
+
+Preference data uses records with approved metadata plus `prompt`, `chosen`, and `rejected` fields. The matching rights registry must pass the `internal_training` scope. The DPO implementation uses the supplied SFT checkpoint as both the initial policy and frozen reference.
+
+The repeated cycle captures baseline and candidate responses against the same approved benchmark. It deliberately does not auto-score semantic quality or auto-promote a checkpoint: human review must assess correctness, clarity, safety, language quality and cross-domain regressions.
 
 The current small random-initialized model and tiny seed corpus are not sufficient to produce ChatGPT- or Claude-level capability. Progress must be demonstrated by repeatable held-out evaluations, not by roadmap wording or training loss alone.
