@@ -1,6 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Install the Cluster AI source runtime into the current Termux prefix.
-# This does not download or manufacture model weights.
+# Install the Cluster AI source runtime and automatic checkpoint downloader.
 set -euo pipefail
 
 if [[ -z "${PREFIX:-}" || ! -d "$PREFIX" ]]; then
@@ -24,7 +23,7 @@ if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
   exit 2
 fi
 
-for required in chat.py termux_doctor.py cluster_ai/model.py cluster_ai/tokenizer.py; do
+for required in chat.py termux_doctor.py cluster_ai/model.py cluster_ai/tokenizer.py packaging/termux/download_checkpoint.py; do
   if [[ ! -f "$ROOT/$required" ]]; then
     echo "Required source file is missing: $required" >&2
     exit 2
@@ -33,14 +32,12 @@ done
 
 mkdir -p "$APP_DIR" "$BIN_DIR"
 cp -R "$ROOT/cluster_ai" "$APP_DIR/"
-cp "$ROOT/chat.py" "$ROOT/termux_doctor.py" "$APP_DIR/"
+cp "$ROOT/chat.py" "$ROOT/termux_doctor.py" "$ROOT/packaging/termux/download_checkpoint.py" "$APP_DIR/"
 install -m 755 "$ROOT/packaging/termux/bin/clusterai" "$BIN_DIR/clusterai"
+install -m 755 "$ROOT/packaging/termux/bin/clusterai-download-checkpoint" "$BIN_DIR/clusterai-download-checkpoint"
 
 echo "Cluster AI runtime installed."
-echo "Source: $ROOT"
-echo "App: $APP_DIR"
-echo "Checkpoint expected at: ${CLUSTERAI_CHECKPOINT:-$HOME/.clusterai/cluster_ai.pt}"
-echo
 echo "Run: clusterai --doctor"
-echo "Then place a compatible, authorized checkpoint at the path above and run: clusterai"
-echo "This installs inference code only; it does not train the model or provide model weights."
+echo "Download the latest successful SFT checkpoint automatically:"
+echo "  clusterai-download-checkpoint"
+echo "Then start: clusterai --cpu"
