@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import urllib.error
 import urllib.request
+from urllib.request import HTTPRedirectHandler
 import zipfile
 import io
 
@@ -29,6 +30,43 @@ def request(url):
     with urllib.request.urlopen(req, timeout=120) as response:
         return response.read()
 
+def download_archive(url):
+    """Fetch the authenticated GitHub artifact redirect, then its signed URL anonymously."""
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "ClusterAI-Termux-Checkpoint-Installer",
+    }
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    class StopRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, response_headers, new_url):
+            return None
+
+    request_obj = urllib.request.Request(url, headers=headers)
+    opener = urllib.request.build_opener(StopRedirect)
+    try:
+        with opener.open(request_obj, timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (301, 302, 303, 307, 308):
+            detail = exc.read(500).decode("utf-8", errors="replace")
+            raise RuntimeError(f"Artifact API returned HTTP {exc.code}: {detail}") from exc
+        signed_url = exc.headers.get("Location")
+        if not signed_url:
+            raise RuntimeError("Artifact API redirect did not include a download URL.") from exc
+        # GitHub's redirect URL is short-lived and self-authenticating. Do not forward
+        # the GitHub bearer token to the external artifact-storage host.
+        clean_request = urllib.request.Request(
+            signed_url,
+            headers={"User-Agent": "ClusterAI-Termux-Checkpoint-Installer"},
+        )
+        with urllib.request.urlopen(clean_request, timeout=120) as response:
+            return response.read()
+
+
 def main():
     try:
         workflow = json.loads(request(f"{API}/actions/workflows/{WORKFLOW}"))
@@ -50,7 +88,7 @@ def main():
             )
         run, artifact = selected
         print(f"Downloading checkpoint from successful training run #{run['run_number']}...")
-        archive = request(artifact["archive_download_url"])
+        archive = download_archive(artifact["archive_download_url"])
         with zipfile.ZipFile(io.BytesIO(archive)) as zf:
             names = zf.namelist()
             candidates = [
