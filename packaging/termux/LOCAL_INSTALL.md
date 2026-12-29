@@ -1,6 +1,6 @@
 # Termux installation
 
-This is the supported source-runtime installation path for the experimental Cluster AI model. It installs both `clusterai` and the requested uppercase `Cluster-AI` launcher. A signed public Termux APT repository has not yet been published, so `pkg install cluster-ai` is not available yet; do not add unofficial or untrusted package sources claiming to provide it.
+This repository now contains a Termux `.deb` package definition and a GitHub Actions build workflow. The signed public Termux APT repository is still not published, so `pkg install cluster-ai` is not available yet. The `.deb` build artifact is a packaging milestone, not an APT repository. Do not add unofficial or untrusted package sources claiming to provide it.
 
 ## 1. Install prerequisites
 
@@ -47,5 +47,5 @@ Type `/exit` to quit. CPU speed and memory use depend on the Android device.
 
 - The checkpoint is experimental and is not ChatGPT-level; responses may be incoherent.
 - This installer does not train the model.
-- `pkg install cluster-ai` requires a signed Termux APT repository and package publication. That repository is not live yet; the uppercase launcher is available through the source installer above.
+- `pkg install cluster-ai` requires a signed Termux APT repository, a published signing key and a configured source entry. Those release steps are not complete. The repository currently builds a `.deb` artifact through GitHub Actions; the source installer remains the usable path.
 - Install only code and checkpoints from the official NodescaleAi repository.
