@@ -438,15 +438,37 @@ The SFT pipeline masks user/system prompt tokens and trains on assistant respons
 
 ## Cluster Flash unified training pipeline
 
-The target improvement loop has five stages:
+The repository now contains executable components for the five-stage workflow:
 
-1. **Teacher-generated synthetic conversations** — create diverse, provenance-tracked examples for natural dialogue, knowledge, multilingual interaction, maths, logic and programming.
-2. **Supervised fine-tuning (SFT)** — teach natural assistant responses using approved instruction and conversation examples.
-3. **Reasoning and coding datasets** — add reviewed maths, logic, programming, debugging and explanation tasks.
-4. **Preference training** — compare candidate answers and train toward responses that are more correct, clear, relevant and helpful (for example, a validated DPO stage).
-5. **Repeated evaluation and training** — evaluate a fixed held-out suite, analyze failures, improve approved data, train a candidate and compare it against the baseline.
+1. **Teacher-generated synthetic conversations** — `scripts/generate_teacher_conversations.py` calls a configurable OpenAI-compatible teacher endpoint and writes multilingual, multi-topic candidate conversations. Candidates are always marked pending human review and pending rights review.
+2. **Supervised fine-tuning (SFT)** — `train_sft.py` trains only on approved assistant response tokens, using conversation-level train/validation splits from `prepare_sft_data.py`.
+3. **Reasoning and coding datasets** — the teacher generator cycles through mathematics, logic, programming, debugging, general knowledge, writing and conversation domains. The existing capability evaluation suite remains separate from training data.
+4. **Preference training** — `train_preference.py` implements DPO over chosen/rejected answers. It requires approved preference records and a rights registry cleared for internal training.
+5. **Repeated evaluation and training** — `scripts/run_improvement_cycle.py` runs rights preflight, SFT preparation, before/after held-out generation evaluation and candidate checkpoint creation. Human review is required before promotion.
 
-This is the target pipeline, not a claim that all five stages are already implemented. Teacher-generated examples still require quality review, provenance and the repository's rights/preflight checks. See [Cluster Flash Unified Training Pipeline](docs/CLUSTER_FLASH_TRAINING_PIPELINE.md) for the detailed design and readiness rules.
+### Running the components
+
+Generate candidates through a local or otherwise authorized OpenAI-compatible teacher server:
+
+```bash
+python scripts/generate_teacher_conversations.py --count 24 --output data/native/cluster_flash_teacher_candidates_v1.jsonl
+```
+
+Set `CLUSTERAI_TEACHER_ENDPOINT`, `CLUSTERAI_TEACHER_MODEL` and, when needed, `CLUSTERAI_TEACHER_API_KEY` in the environment. No API key is stored in the repository. Generated records are not training-ready; complete content review and the applicable rights registry before using them.
+
+Run the existing SFT pipeline only after dataset preflight passes. DPO uses a separate approved preference-pair JSONL plus a matching rights registry:
+
+```bash
+python train_preference.py --checkpoint artifacts/sft/cluster_ai_sft.pt --dataset data/preferences/approved_pairs.jsonl --rights-registry artifacts/preferences/rights_registry.json --cpu
+```
+
+One repeatable SFT/evaluation cycle can be run with:
+
+```bash
+python scripts/run_improvement_cycle.py --dataset data/native/APPROVED_DATASET.jsonl --rights-registry artifacts/rights_registry.json --preflight-config configs/native_cpu.json --base-checkpoint artifacts/native_pretrain/cluster_ai_best.pt --benchmark data/evaluation/APPROVED_BENCHMARK.jsonl --cpu
+```
+
+These are implemented code paths, not evidence that teacher data has already been generated, DPO has been run, or a new checkpoint has improved. Teacher-generated data, preference pairs and model outputs require review; evaluation reports do not automatically score semantic correctness or promote checkpoints. See [Cluster Flash Unified Training Pipeline](docs/CLUSTER_FLASH_TRAINING_PIPELINE.md) for the design and readiness rules.
 
 ## Evaluation
 
@@ -538,7 +560,7 @@ A passing CI run means the tested code paths passed in the GitHub runner environ
 - [x] Generation diagnostics and report comparison
 - [x] Python assistant evaluation prompt set
 - [ ] Expand original, reviewed and rights-cleared training material
-- [ ] Run repeatable Python-assistant evaluations on held-out data
+- [x] Add teacher-generated conversation candidate tooling (review-gated)\n- [x] Add rights-gated DPO preference-training implementation\n- [x] Add repeatable SFT plus before/after held-out evaluation cycle\n- [ ] Generate, review and rights-clear a substantial teacher dataset\n- [ ] Run repeatable Python-assistant evaluations on held-out data
 - [ ] Improve answer correctness and language quality
 - [ ] Verify Android/Termux performance and packaging
 - [ ] Establish separate, documented rights clearance before any public dataset or weight release
