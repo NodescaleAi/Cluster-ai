@@ -102,7 +102,7 @@ A training run must pass the repository's existing dataset audit, content review
 | Preference training | `train_preference.py` implements DPO with a frozen reference model and internal-training rights-registry gate | Create and approve preference pairs; run DPO; evaluate for regressions |
 | Repeated improvement | `scripts/run_improvement_cycle.py` performs preflight, SFT, before/after held-out response capture and creates a candidate checkpoint | Human-review outputs, correct weak areas, and repeat; no automatic promotion |
 
-The teacher generator defaults to a local OpenAI-compatible endpoint at `http://127.0.0.1:8000/v1/chat/completions`. Configure `CLUSTERAI_TEACHER_ENDPOINT`, `CLUSTERAI_TEACHER_MODEL`, and optionally `CLUSTERAI_TEACHER_API_KEY`. It does not bundle a teacher model or silently download one. Generated records are always pending and cannot pass the training gates without separate review and rights clearance.
+The teacher generator defaults to a local OpenAI-compatible endpoint at `http://127.0.0.1:8000/v1/chat/completions`. Configure `CLUSTERAI_TEACHER_ENDPOINT`, `CLUSTERAI_TEACHER_MODEL`, and optionally `CLUSTERAI_TEACHER_API_KEY`. It does not bundle a teacher model or silently download one. Generated records are always pending and cannot pass the training gates without separate review and rights clearance. Audit the resulting file with `python scripts/audit_teacher_candidates.py --input data/native/cluster_flash_teacher_candidates_v1.jsonl`.
 
 Preference data uses records with approved metadata plus `prompt`, `chosen`, and `rejected` fields. The matching rights registry must pass the `internal_training` scope. The DPO implementation uses the supplied SFT checkpoint as both the initial policy and frozen reference.
 
