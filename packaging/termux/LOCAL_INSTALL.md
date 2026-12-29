@@ -1,10 +1,8 @@
 # Local Termux installation
 
-This is a source-runtime installation path for a Termux device. It is separate from the unpublished `pkg install clusterai` package repository.
+This source-runtime path installs Cluster AI and can automatically fetch the latest successful native SFT checkpoint from this public GitHub repository. It is separate from the unpublished `pkg install clusterai` APT package repository.
 
 ## 1. Install prerequisites
-
-In Termux:
 
 ```sh
 pkg update
@@ -12,9 +10,9 @@ pkg install git python
 pkg install python-torch
 ```
 
-The `python-torch` package must exist in the configured Termux repository and import successfully on the device. If it is unavailable, stop here; do not use random PyTorch wheels or untrusted repositories.
+The `python-torch` package must exist in the configured Termux repository and import successfully. If unavailable, stop here; do not use random PyTorch wheels or untrusted repositories.
 
-## 2. Clone and install
+## 2. Install the runtime
 
 ```sh
 git clone https://github.com/NodescaleAi/Cluster-ai.git
@@ -22,43 +20,34 @@ cd Cluster-ai
 bash packaging/termux/install-local.sh
 ```
 
-The installer copies the model runtime to Termux's shared application directory and installs the `clusterai` command. It checks that PyTorch imports, but it does not download model weights.
+## 3. Automatically download model weights
 
-## 3. Check the runtime
+No manual Actions-artifact download or ZIP extraction is needed:
 
 ```sh
-clusterai --doctor
+clusterai-download-checkpoint
 ```
 
-The default checkpoint path is:
+The downloader finds the newest successful, unexpired `Native-only Cluster AI training` run, downloads its `cluster-ai-native-training` artifact, extracts the best SFT checkpoint and installs it as:
 
 ```text
 $HOME/.clusterai/cluster_ai.pt
 ```
 
-If your authorized checkpoint is stored elsewhere, set its path before launching:
+It uses Python's standard library. Since GitHub Actions artifacts expire, a fresh successful training run is required if no unexpired artifact is available. Public-repository artifact access may be rate-limited; if GitHub requests authentication, set `GH_TOKEN` to a token with Actions read permission and retry.
+
+## 4. Run Cluster Flash
 
 ```sh
-export CLUSTERAI_CHECKPOINT="$HOME/path/to/cluster_ai.pt"
 clusterai --doctor
-clusterai --cpu
-```
-
-The checkpoint must match this repository's model configuration and tokenizer. Do not rename an unrelated checkpoint to make it appear compatible.
-
-## 4. Start chatting
-
-```sh
 clusterai --cpu
 ```
 
 Type `/exit` to quit. CPU speed and memory use depend on the Android device.
 
-## What this installer does not do
+## Important limitations
 
-- It does not train Cluster Flash.
-- It does not include or download a checkpoint.
-- It does not make the current experimental model coherent or ChatGPT-level.
-- It does not publish a signed Termux APT repository or make `pkg install clusterai` available.
-
-The current model's answer quality is not established. Treat this as an inference/runtime setup for an authorized experimental checkpoint, not a finished assistant.
+- The downloader fetches an existing experimental checkpoint; it does not train the model.
+- The current checkpoint is not ChatGPT-level and may generate incoherent answers.
+- This does not publish a signed Termux APT repository or enable `pkg install clusterai`.
+- Use only checkpoints from the official NodescaleAi repository and inspect release/workflow provenance.
