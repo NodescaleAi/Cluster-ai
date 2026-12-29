@@ -45,7 +45,7 @@ class TeacherCandidateTests(unittest.TestCase):
         from pathlib import Path
 
         rows = []
-        for index, domain, language in enumerate(
+        for index, (domain, language) in enumerate(
             [("everyday_conversation", "en"), ("mathematics", "hi"),
              ("programming", "hinglish")], 1
         ):
