@@ -96,7 +96,7 @@ def run_training(checkpoint_path: Path, dataset_path: Path, rights_registry: Pat
     policy = ClusterLanguageModel(**model_config)
     policy.load_state_dict(checkpoint["model_state_dict"], strict=True)
     reference = copy.deepcopy(policy)
-    policy.to(device).train()
+    policy.to(device).eval()
     reference.to(device).eval()
     for parameter in reference.parameters():
         parameter.requires_grad_(False)
