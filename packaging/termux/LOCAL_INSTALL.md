@@ -1,6 +1,6 @@
 # Termux installation
 
-This repository now contains a Termux `.deb` package definition and a GitHub Actions build workflow. The signed public Termux APT repository is still not published, so `pkg install cluster-ai` is not available yet. The `.deb` build artifact is a packaging milestone, not an APT repository. Do not add unofficial or untrusted package sources claiming to provide it.
+This repository contains a Termux `.deb` package definition, a package build workflow, and a GitHub Pages APT-repository publisher. The signed APT repository becomes installable only after the repository owner adds the `TERMUX_REPO_SIGNING_KEY` GitHub Actions secret (and optionally `TERMUX_REPO_SIGNING_PASSPHRASE`) and the Pages deployment completes. Until then, `pkg install cluster-ai` is not available. Do not add unofficial or untrusted package sources.
 
 ## 1. Install prerequisites
 
@@ -42,6 +42,24 @@ Cluster-AI --cpu
 ```
 
 Type `/exit` to quit. CPU speed and memory use depend on the Android device.
+
+## Install from the signed APT repository (after publication)
+
+Once the owner has configured the signing secret and the repository is published, the Termux setup is:
+
+```sh
+pkg update
+pkg install curl
+mkdir -p "$PREFIX/etc/apt/keyrings" "$PREFIX/etc/apt/sources.list.d"
+curl -fsSL https://nodescaleai.github.io/Cluster-ai/apt/nodescaleai-termux-repo.asc -o "$PREFIX/etc/apt/keyrings/nodescaleai-termux-repo.asc"
+echo "deb [arch=aarch64 signed-by=$PREFIX/etc/apt/keyrings/nodescaleai-termux-repo.asc] https://nodescaleai.github.io/Cluster-ai/apt stable main" > "$PREFIX/etc/apt/sources.list.d/nodescaleai.list"
+pkg update
+pkg install cluster-ai
+clusterai-download-checkpoint
+Cluster-AI
+```
+
+Do not run this repository setup until the public key and signed `InRelease` file are live. The APT publisher intentionally skips publishing when the signing secret is absent.
 
 ## Current limitations
 
