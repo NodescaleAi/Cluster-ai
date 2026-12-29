@@ -4,6 +4,7 @@ import torch
 
 from cluster_ai.model import ClusterLanguageModel
 from cluster_ai.tokenizer import ByteTokenizer
+from scripts.audit_teacher_candidates import audit_candidates
 from scripts.generate_teacher_conversations import (
     build_teacher_prompt, make_candidate, parse_teacher_content,
 )
@@ -37,6 +38,31 @@ class TeacherCandidateTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(record["metadata"]["review_status"], "pending_human_review")
         self.assertIn("Pending", record["metadata"]["license"])
+
+    def test_candidate_audit_reports_domain_and_language_without_approving(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        rows = []
+        for index, domain, language in enumerate(
+            [("everyday_conversation", "en"), ("mathematics", "hi"),
+             ("programming", "hinglish")], 1
+        ):
+            messages = [
+                {"role": "user", "content": f"Question {index}?"},
+                {"role": "assistant", "content": f"Answer {index}."},
+                {"role": "user", "content": "Can you explain?"},
+                {"role": "assistant", "content": "Here is a short explanation."},
+            ]
+            rows.append(make_candidate(index, domain, language, messages, "teacher", "http://localhost"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "candidates.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            report = audit_candidates(path)
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["training_eligible"])
+        self.assertEqual(report["total_records"], 3)
 
 
 class PreferenceTrainingTests(unittest.TestCase):
