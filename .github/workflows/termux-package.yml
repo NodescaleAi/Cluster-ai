@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -44,9 +44,23 @@ jobs:
           bash packaging/termux/build-deb.sh dist
       - name: Inspect package
         run: dpkg-deb --info dist/cluster-ai_0.1.0_all.deb
+      - name: Create package checksum
+        run: sha256sum dist/cluster-ai_0.1.0_all.deb > dist/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: cluster-ai-termux-deb
-          path: dist/cluster-ai_0.1.0_all.deb
+          path: dist/*
           if-no-files-found: error
           retention-days: 30
+      - name: Publish installable Termux package release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: termux-v0.1.0
+          name: Cluster AI Termux package v0.1.0
+          prerelease: true
+          make_latest: false
+          files: |
+            dist/cluster-ai_0.1.0_all.deb
+            dist/SHA256SUMS
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
