@@ -1,0 +1,11 @@
+Package: cluster-ai
+Version: 0.1.0
+Section: science
+Priority: optional
+Architecture: all
+Maintainer: NodescaleAi
+Depends: python, python-torch
+Description: Native experimental Cluster AI terminal assistant
+ Cluster AI is an experimental native language-model runtime.
+ This package installs the command-line runtime; model weights are
+ downloaded separately using clusterai-download-checkpoint.
