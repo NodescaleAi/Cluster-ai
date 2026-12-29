@@ -54,6 +54,8 @@ jobs:
         run: python scripts/generate_teacher_conversations.py --help
       - name: Check teacher-candidate audit CLI
         run: python scripts/audit_teacher_candidates.py --help
+      - name: Audit GPT-6 teacher candidate seed without approving it
+        run: python scripts/audit_teacher_candidates.py --input data/native/cluster_flash_teacher_candidates_seed_v1.jsonl --output artifacts/cluster_flash_teacher_candidate_seed_audit.json
       - name: Check preference-training CLI
         run: python train_preference.py --help
       - name: Check iterative improvement-cycle CLI
