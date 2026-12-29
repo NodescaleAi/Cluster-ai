@@ -35,7 +35,18 @@ cp "$DEB" "$OUT/pool/main/"
   cd "$OUT"
   dpkg-scanpackages --arch all pool/main /dev/null > dists/stable/main/binary-aarch64/Packages
   gzip -9fk dists/stable/main/binary-aarch64/Packages
-  apt-ftparchive release dists/stable > dists/stable/Release
+  cat > release.conf <<'EOF'
+APT::FTPArchive::Release {
+  Origin "NodescaleAi";
+  Label "NodescaleAi Cluster AI";
+  Suite "stable";
+  Codename "stable";
+  Architectures "aarch64";
+  Components "main";
+  Description "Official NodescaleAi Termux packages";
+};
+EOF
+  apt-ftparchive -c release.conf release dists/stable > dists/stable/Release
 )
 if [[ -n "$TERMUX_REPO_SIGNING_PASSPHRASE" ]]; then
   gpg --batch --yes --pinentry-mode loopback --passphrase "$TERMUX_REPO_SIGNING_PASSPHRASE" --local-user "$FINGERPRINT" --clearsign --output "$OUT/dists/stable/InRelease" "$OUT/dists/stable/Release"
