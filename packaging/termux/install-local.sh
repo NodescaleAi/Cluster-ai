@@ -23,7 +23,7 @@ if ! "$PYTHON" -c 'import torch' >/dev/null 2>&1; then
   exit 2
 fi
 
-for required in chat.py termux_doctor.py cluster_ai/model.py cluster_ai/tokenizer.py packaging/termux/download_checkpoint.py; do
+for required in chat.py termux_doctor.py cluster_ai/model.py cluster_ai/tokenizer.py packaging/termux/download_checkpoint.py packaging/termux/bin/Cluster-AI; do
   if [[ ! -f "$ROOT/$required" ]]; then
     echo "Required source file is missing: $required" >&2
     exit 2
@@ -34,10 +34,11 @@ mkdir -p "$APP_DIR" "$BIN_DIR"
 cp -R "$ROOT/cluster_ai" "$APP_DIR/"
 cp "$ROOT/chat.py" "$ROOT/termux_doctor.py" "$ROOT/packaging/termux/download_checkpoint.py" "$APP_DIR/"
 install -m 755 "$ROOT/packaging/termux/bin/clusterai" "$BIN_DIR/clusterai"
+install -m 755 "$ROOT/packaging/termux/bin/Cluster-AI" "$BIN_DIR/Cluster-AI"
 install -m 755 "$ROOT/packaging/termux/bin/clusterai-download-checkpoint" "$BIN_DIR/clusterai-download-checkpoint"
 
 echo "Cluster AI runtime installed."
 echo "Run: clusterai --doctor"
 echo "Download the latest successful SFT checkpoint automatically:"
 echo "  clusterai-download-checkpoint"
-echo "Then start: clusterai --cpu"
+echo "Start the assistant with: Cluster-AI"
