@@ -29,29 +29,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NodescaleAi/Cluster-ai">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=NodescaleAi&repo=Cluster-ai&show_owner=true&theme=tokyonight" alt="Cluster AI repository card">
-  </a>
+  <img src="https://img.shields.io/github/stars/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=stars" alt="GitHub stars">
+  <img src="https://img.shields.io/github/forks/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=forks" alt="GitHub forks">
+  <img src="https://img.shields.io/github/watchers/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=watchers" alt="GitHub watchers">
+  <img src="https://img.shields.io/github/issues-pr/NodescaleAi/Cluster-ai?style=for-the-badge&label=pull%20requests" alt="Open pull requests">
+  <img src="https://img.shields.io/github/languages/top/NodescaleAi/Cluster-ai?style=for-the-badge&label=top%20language" alt="Top language">
 </p>
 
 <p align="center">
-  <img src="https://github-readme-stats.vercel.app/api?username=NodescaleAi&show_icons=true&theme=tokyonight&hide_title=true" alt="NodeScaleAI GitHub stats" height="160">
-  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=NodescaleAi&layout=compact&theme=tokyonight&hide=html" alt="Most used languages" height="160">
+  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/contributors"><strong>👥 Meet the contributors</strong></a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/commit-activity"><strong>📊 Explore development activity</strong></a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/network"><strong>🌐 Explore the repository network</strong></a>
 </p>
 
-<p align="center">
-  <img src="https://github-profile-trophy.vercel.app/?username=NodescaleAi&theme=tokyonight&no-frame=true&row=1&column=6" alt="GitHub profile trophies">
-</p>
-
-<p align="center">
-  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/contributors">Contributors</a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/commit-activity">Commit activity</a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/network">Network</a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/discussions">Discussions</a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/issues">Issues</a>
-</p>
-
-> Live widgets are provided by external services and may be cached or temporarily unavailable. GitHub remains the source of truth for repository metrics.
+> These project-pulse indicators use Shields.io and GitHub's repository endpoints instead of fragile third-party stats-card and trophy renderers. GitHub remains the source of truth for repository metrics.
 
 ## 🧭 Explore Cluster AI
 
