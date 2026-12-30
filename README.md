@@ -19,6 +19,54 @@
   <a href="docs/index.html"><strong>Explore the animated project overview →</strong></a>
 </p>
 
+## ✨ Project pulse
+
+<p align="center">
+  <img src="https://img.shields.io/github/last-commit/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github" alt="Last commit">
+  <img src="https://img.shields.io/github/commit-activity/m/NodescaleAi/Cluster-ai?style=for-the-badge&label=monthly%20commits" alt="Monthly commits">
+  <img src="https://img.shields.io/github/repo-size/NodescaleAi/Cluster-ai?style=for-the-badge&label=repo%20size" alt="Repository size">
+  <img src="https://img.shields.io/github/contributors/NodescaleAi/Cluster-ai?style=for-the-badge" alt="Contributors">
+</p>
+
+<p align="center">
+  <a href="https://github.com/NodescaleAi/Cluster-ai">
+    <img src="https://github-readme-stats.vercel.app/api/pin/?username=NodescaleAi&repo=Cluster-ai&show_owner=true&theme=tokyonight" alt="Cluster AI repository card">
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://github-readme-stats.vercel.app/api?username=NodescaleAi&show_icons=true&theme=tokyonight&hide_title=true" alt="NodeScaleAI GitHub stats" height="160">
+  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=NodescaleAi&layout=compact&theme=tokyonight&hide=html" alt="Most used languages" height="160">
+</p>
+
+<p align="center">
+  <img src="https://github-profile-trophy.vercel.app/?username=NodescaleAi&theme=tokyonight&no-frame=true&row=1&column=6" alt="GitHub profile trophies">
+</p>
+
+<p align="center">
+  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/contributors">Contributors</a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/commit-activity">Commit activity</a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/network">Network</a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/discussions">Discussions</a> ·
+  <a href="https://github.com/NodescaleAi/Cluster-ai/issues">Issues</a>
+</p>
+
+> Live widgets are provided by external services and may be cached or temporarily unavailable. GitHub remains the source of truth for repository metrics.
+
+## 🧭 Explore Cluster AI
+
+| Destination | Explore |
+|---|---|
+| [📈 Star history](https://star-history.com/#NodescaleAi/Cluster-ai&Date) | Community stars over time |
+| [⚙️ Actions](https://github.com/NodescaleAi/Cluster-ai/actions) | Tests and research workflow runs |
+| [🧪 Automated tests](https://github.com/NodescaleAi/Cluster-ai/actions/workflows/tests.yml) | Engineering checks |
+| [🗺️ Roadmap](#roadmap) | What's done and what's next |
+| [🐛 Issues](https://github.com/NodescaleAi/Cluster-ai/issues) | Bugs and ideas |
+| [💬 Discussions](https://github.com/NodescaleAi/Cluster-ai/discussions) | Project conversations |
+
+---
+
+
 <p align="center">
   <a href="#overview">Overview</a> ·
   <a href="#features">Features</a> ·
