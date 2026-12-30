@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - ".github/workflows/native-training.yml"
+      - "configs/native_cpu.json"
+      - "configs/sft_cpu.json"
+      - "data/native/cluster_native_v1.jsonl"
   workflow_dispatch:
     inputs:
       max_steps:
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   native-training:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -64,7 +67,7 @@ jobs:
             --output data/native/native_pretrain.txt \
             --manifest artifacts/native_corpus_manifest.json
 
-      - name: Train byte-level model with expanded conversational context from random initialization
+      - name: Train expanded byte-level model with longer context from random initialization
         run: |
           STEPS="${{ inputs.max_steps || '2000' }}"
           if ! [[ "$STEPS" =~ ^[0-9]+$ ]] || [ "$STEPS" -lt 1 ] || [ "$STEPS" -gt 2000 ]; then
@@ -102,6 +105,19 @@ jobs:
             --output-dir artifacts/native_sft/model \
             --cpu
 
+      - name: Record response quality test prompts
+        run: |
+          mkdir -p artifacts/native_sft/model
+          cat > artifacts/native_sft/model/response_quality_prompts.txt <<'EOF'
+          Explain Python to a beginner in five clear steps.
+          Why do programmers use variables?
+          Write a Python calculator using input, int, and if/elif.
+          What is the difference between RAM and storage?
+          Explain photosynthesis in simple Hindi.
+          नमस्ते! तुम क्या कर सकते हो?
+          25 multiplied by 16 is what? Explain the calculation.
+          Give a short story with a beginning, middle, and ending.
+          EOF
       - name: Upload native training artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -121,3 +137,4 @@ jobs:
             artifacts/native_sft/model/cluster_ai_sft_best.pt
             artifacts/native_sft/model/sft_metrics.csv
             artifacts/native_sft/model/sft_report.json
+            artifacts/native_sft/model/response_quality_prompts.txt
