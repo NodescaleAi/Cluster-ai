@@ -42,6 +42,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Collect a bounded web research batch (retrieval-only)
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          set +e
+          timeout 300s python -u self_learn.py --rounds 1 --interval 15 --sources 1
+          status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
+            echo "Research batch ended with status $status; continuing with rights-gated model training."
+          fi
+          echo "Web research is stored for retrieval; unlicensed pages are not added to the training corpus."
+
       - name: Run repository tests
         run: python -m unittest discover -s tests -v
 
