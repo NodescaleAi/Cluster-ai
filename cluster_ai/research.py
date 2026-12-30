@@ -5,9 +5,22 @@ This is a lightweight research preview, not a guaranteed or comprehensive search
 from __future__ import annotations
 
 from html.parser import HTMLParser
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import parse_qs, quote_plus, urljoin, urlparse
 from urllib.request import Request, urlopen
 from cluster_ai.research_pages import fetch_page_text
+
+
+def _result_url(href):
+    """Resolve DuckDuckGo's relative tracking links to the actual source."""
+    if not href:
+        return ""
+    url = urljoin("https://html.duckduckgo.com", href)
+    parsed = urlparse(url)
+    if parsed.hostname in {"duckduckgo.com", "html.duckduckgo.com"}:
+        target = parse_qs(parsed.query).get("uddg", [""])[0]
+        if target:
+            url = target
+    return url if urlparse(url).scheme in {"http", "https"} else ""
 
 
 class _ResultsParser(HTMLParser):
@@ -24,7 +37,7 @@ class _ResultsParser(HTMLParser):
         classes = set(attrs.get("class", "").split())
         if tag == "a" and "result__a" in classes:
             self._anchor = True
-            self._current = {"title": "", "url": attrs.get("href", "")}
+            self._current = {"title": "", "url": _result_url(attrs.get("href", ""))}
             self._buffer = []
         elif tag in {"a", "div", "td"} and classes.intersection({"result__snippet"}):
             self._snippet = True
