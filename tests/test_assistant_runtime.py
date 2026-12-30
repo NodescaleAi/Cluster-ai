@@ -43,6 +43,20 @@ class AssistantRuntimeTests(unittest.TestCase):
         self.assertEqual(result["provider"], "teacher_api")
         self.assertEqual(result["answer"], "Teacher answer")
 
+    def test_remote_teacher_without_api_key_uses_local_fallback(self):
+        source = {"title": "Source", "url": "https://example.com", "snippet": "Evidence"}
+        with patch.dict("os.environ", {
+            "CLUSTERAI_TEACHER_ENDPOINT": "https://api.example.com/v1",
+            "CLUSTERAI_TEACHER_MODEL": "test-model",
+        }, clear=True), \
+             patch("cluster_ai.assistant_runtime._duckduckgo_search", return_value=[source]), \
+             patch("cluster_ai.assistant_runtime.save_sources", return_value=1), \
+             patch("cluster_ai.assistant_runtime.urlopen") as remote_request:
+            result = answer_question("Question?", lambda prompt: "Local answer")
+        remote_request.assert_not_called()
+        self.assertEqual(result["provider"], "local_checkpoint")
+        self.assertEqual(result["answer"], "Local answer")
+
 
 if __name__ == "__main__":
     unittest.main()
