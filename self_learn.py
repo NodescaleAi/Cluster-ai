@@ -1,6 +1,10 @@
 """Autonomous, bounded web knowledge collection. Does not train model weights."""
 import argparse
+import json
 import time
+from urllib.parse import urlencode, quote
+from urllib.request import Request, urlopen
+from cluster_ai.research_pages import fetch_page_text
 from cluster_ai.knowledge import save_sources
 from cluster_ai.research import deep_search
 
@@ -10,6 +14,24 @@ TOPICS = (
     "geography fundamentals", "economics fundamentals", "astronomy fundamentals",
     "chemistry fundamentals", "software engineering fundamentals",
 )
+
+def wikipedia_sources(topic, limit):
+    """Fallback discovery for general topics when the search engine is unavailable."""
+    params = urlencode({"action": "query", "list": "search", "srsearch": topic,
+                        "srlimit": limit, "format": "json", "origin": "*"})
+    request = Request("https://en.wikipedia.org/w/api.php?" + params,
+                      headers={"User-Agent": "ClusterAIResearch/1.0 (public educational research)"})
+    with urlopen(request, timeout=12) as response:
+        data = json.load(response)
+    sources = []
+    for item in data.get("query", {}).get("search", []):
+        title = item["title"]
+        url = "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+        page_text = fetch_page_text(url)
+        if page_text:
+            sources.append({"title": title, "url": url, "page_text": page_text})
+    return sources
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -21,13 +43,21 @@ def main():
         parser.error("rounds must be 1-100, interval at least 10, sources 1-8")
     for cycle in range(args.rounds):
         for index, topic in enumerate(TOPICS):
+            readable = []
             try:
                 sources = deep_search(topic, max_results=args.sources)
                 readable = [s for s in sources if s.get("page_text")]
-                saved = save_sources(readable)
-                print(f"Round {cycle+1}: {topic}: {saved} readable sources saved", flush=True)
+                print(f"{topic}: web search found {len(sources)} results, {len(readable)} readable", flush=True)
             except Exception as exc:
-                print(f"{topic}: {type(exc).__name__}: {exc}", flush=True)
+                print(f"{topic}: web search failed: {type(exc).__name__}: {exc}", flush=True)
+            if not readable:
+                try:
+                    readable = wikipedia_sources(topic, args.sources)
+                    print(f"{topic}: Wikipedia fallback found {len(readable)} readable sources", flush=True)
+                except Exception as exc:
+                    print(f"{topic}: Wikipedia fallback failed: {type(exc).__name__}: {exc}", flush=True)
+            saved = save_sources(readable)
+            print(f"Round {cycle+1}: {topic}: {saved} readable sources saved", flush=True)
             if cycle < args.rounds - 1 or index < len(TOPICS) - 1:
                 time.sleep(args.interval)
 
