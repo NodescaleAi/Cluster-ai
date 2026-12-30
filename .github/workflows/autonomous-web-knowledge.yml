@@ -1,7 +1,7 @@
 name: Autonomous web knowledge
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   research:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +27,12 @@ jobs:
           key: web-knowledge-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: web-knowledge-v1-
       - name: Research public sources
-        run: python self_learn.py --rounds 1 --interval 10
+        run: |
+          timeout 240s python -u self_learn.py --rounds 1 --interval 10 --sources 1 || {
+            code=$?
+            if [ "$code" -ne 124 ]; then exit "$code"; fi
+            echo 'Research time window finished; preserving partial results.'
+          }
       - name: Preserve cumulative knowledge for the next run
         if: always()
         uses: actions/cache/save@v4
