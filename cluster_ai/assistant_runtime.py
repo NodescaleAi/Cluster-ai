@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from cluster_ai.knowledge import save_sources, search_knowledge
 from cluster_ai.research import deep_search
+from cluster_ai.research_pages import fetch_page_text
 
 MAX_SOURCES = 3
 MAX_EVIDENCE_CHARS = 500
@@ -34,7 +35,7 @@ def _duckduckgo_search(query: str, limit: int = MAX_SOURCES) -> list[dict[str, s
                     "title": str(item.get("title") or parsed.hostname)[:300],
                     "url": url[:2000],
                     "snippet": str(item.get("body") or item.get("snippet") or "")[:1200],
-                    "page_text": "",
+                    "page_text": fetch_page_text(url, max_chars=2500),
                     "domain": parsed.hostname[:200],
                 })
                 if len(rows) >= limit:
