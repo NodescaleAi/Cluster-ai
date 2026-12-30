@@ -1,0 +1,62 @@
+name: Ten hour continuous research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ten-hour-research.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  first-half:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore existing knowledge
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.clusterai/knowledge.sqlite3
+          key: web-knowledge-v1-${{ github.run_id }}-ten-hour
+          restore-keys: web-knowledge-v1-
+      - name: Research continuously for five hours
+        run: |
+          timeout 18000s python -u self_learn.py --continuous --interval 0 --sources 1 || test "$?" -eq 124
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-half-knowledge
+          path: ~/.clusterai/knowledge.sqlite3
+          if-no-files-found: error
+  second-half:
+    needs: first-half
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: first-half-knowledge
+          path: ~/.clusterai
+      - name: Continue research for five hours
+        run: |
+          timeout 18000s python -u self_learn.py --continuous --interval 0 --sources 1 || test "$?" -eq 124
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.clusterai/knowledge.sqlite3
+          key: web-knowledge-v1-${{ github.run_id }}-ten-hour
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ten-hour-knowledge
+          path: ~/.clusterai/knowledge.sqlite3
+          if-no-files-found: error
