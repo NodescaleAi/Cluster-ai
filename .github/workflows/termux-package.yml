@@ -50,8 +50,12 @@ jobs:
           dpkg-deb --info dist/cluster-ai_0.1.0_all.deb
           dpkg-deb --contents dist/cluster-ai_0.1.0_all.deb > package-files.txt
           cat package-files.txt
-          ! grep -Eq '\\./usr(/|$)' package-files.txt
-          grep -q '\\./data/data/com.termux/files/usr/bin/Cluster-AI' package-files.txt
+          ! grep -Eq '^.* \./usr(/|$)' package-files.txt
+          grep -Fq './data/data/com.termux/files/usr/bin/Cluster-AI' package-files.txt
+      - name: Prepare public model checkpoint
+        run: |
+          cp "$HOME/.clusterai/cluster_ai.pt" dist/cluster_ai.pt
+          (cd dist && sha256sum cluster_ai.pt > CHECKPOINT_SHA256SUMS)
       - name: Create package checksum
         run: sha256sum dist/cluster-ai_0.1.0_all.deb > dist/SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -70,5 +74,7 @@ jobs:
           files: |
             dist/cluster-ai_0.1.0_all.deb
             dist/SHA256SUMS
+            dist/cluster_ai.pt
+            dist/CHECKPOINT_SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
