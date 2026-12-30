@@ -21,28 +21,20 @@
 
 ## ✨ Project pulse
 
-<p align="center">
-  <img src="https://img.shields.io/github/last-commit/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github" alt="Last commit">
-  <img src="https://img.shields.io/github/commit-activity/m/NodescaleAi/Cluster-ai?style=for-the-badge&label=monthly%20commits" alt="Monthly commits">
-  <img src="https://img.shields.io/github/repo-size/NodescaleAi/Cluster-ai?style=for-the-badge&label=repo%20size" alt="Repository size">
-  <img src="https://img.shields.io/github/contributors/NodescaleAi/Cluster-ai?style=for-the-badge" alt="Contributors">
-</p>
+## ✨ Project pulse
 
-<p align="center">
-  <img src="https://img.shields.io/github/stars/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=stars" alt="GitHub stars">
-  <img src="https://img.shields.io/github/forks/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=forks" alt="GitHub forks">
-  <img src="https://img.shields.io/github/watchers/NodescaleAi/Cluster-ai?style=for-the-badge&logo=github&label=watchers" alt="GitHub watchers">
-  <img src="https://img.shields.io/github/issues-pr/NodescaleAi/Cluster-ai?style=for-the-badge&label=pull%20requests" alt="Open pull requests">
-  <img src="https://img.shields.io/github/languages/top/NodescaleAi/Cluster-ai?style=for-the-badge&label=top%20language" alt="Top language">
-</p>
+A quick live view of Cluster AI's development, using GitHub's own repository pages rather than external image widgets.
 
-<p align="center">
-  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/contributors"><strong>👥 Meet the contributors</strong></a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/graphs/commit-activity"><strong>📊 Explore development activity</strong></a> ·
-  <a href="https://github.com/NodescaleAi/Cluster-ai/network"><strong>🌐 Explore the repository network</strong></a>
-</p>
-
-> These project-pulse indicators use Shields.io and GitHub's repository endpoints instead of fragile third-party stats-card and trophy renderers. GitHub remains the source of truth for repository metrics.
+| Project metric | Open live data |
+|---|---|
+| ⭐ Community stars | [View stargazers](https://github.com/NodescaleAi/Cluster-ai/stargazers) |
+| 🍴 Repository forks | [View network](https://github.com/NodescaleAi/Cluster-ai/network/members) |
+| 👀 Watchers | [View watchers](https://github.com/NodescaleAi/Cluster-ai/watchers) |
+| 🧑‍💻 Contributors | [Meet contributors](https://github.com/NodescaleAi/Cluster-ai/graphs/contributors) |
+| 📈 Commit activity | [View development graph](https://github.com/NodescaleAi/Cluster-ai/graphs/commit-activity) |
+| 🐛 Issues and ideas | [Open issues](https://github.com/NodescaleAi/Cluster-ai/issues) |
+| 🔀 Pull requests | [Review pull requests](https://github.com/NodescaleAi/Cluster-ai/pulls) |
+| 🧩 Languages | [Explore repository languages](https://github.com/NodescaleAi/Cluster-ai) |
 
 ## 🧭 Explore Cluster AI
 
