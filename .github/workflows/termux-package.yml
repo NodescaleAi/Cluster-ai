@@ -32,10 +32,12 @@ jobs:
         run: python packaging/termux/download_checkpoint.py
       - name: Load checkpoint and generate a real model response
         run: |
+          set -o pipefail
           mkdir -p artifacts
-          printf 'Hello Cluster AI\n/exit\n' | python chat.py \\
-            --checkpoint "$HOME/.clusterai/cluster_ai.pt" \\
+          printf 'Hello Cluster AI\n/exit\n' | python chat.py \
+            --checkpoint "$HOME/.clusterai/cluster_ai.pt" \
             --cpu --max-new-tokens 32 | tee artifacts/termux_inference_smoke.txt
+          cat artifacts/termux_inference_smoke.txt
           grep -q 'Cluster AI terminal chat' artifacts/termux_inference_smoke.txt
           grep -q 'Cluster AI:' artifacts/termux_inference_smoke.txt
       - name: Build Termux .deb
