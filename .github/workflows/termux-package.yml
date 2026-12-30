@@ -46,7 +46,12 @@ jobs:
           sudo apt-get install -y dpkg-dev
           bash packaging/termux/build-deb.sh dist
       - name: Inspect package
-        run: dpkg-deb --info dist/cluster-ai_0.1.0_all.deb
+        run: |
+          dpkg-deb --info dist/cluster-ai_0.1.0_all.deb
+          dpkg-deb --contents dist/cluster-ai_0.1.0_all.deb > package-files.txt
+          cat package-files.txt
+          ! grep -Eq '\\./usr(/|$)' package-files.txt
+          grep -q '\\./data/data/com.termux/files/usr/bin/Cluster-AI' package-files.txt
       - name: Create package checksum
         run: sha256sum dist/cluster-ai_0.1.0_all.deb > dist/SHA256SUMS
       - uses: actions/upload-artifact@v4
