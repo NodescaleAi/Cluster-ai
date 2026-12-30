@@ -69,6 +69,27 @@ def download_archive(url):
 
 def main():
     try:
+        public_url = f"https://github.com/{OWNER}/{REPO}/releases/download/termux-v0.1.0/cluster_ai.pt"
+        try:
+            public_request = urllib.request.Request(public_url, headers={"User-Agent": "ClusterAI-Termux-Checkpoint-Installer"})
+            DEST.parent.mkdir(parents=True, exist_ok=True)
+            temp = DEST.with_suffix(".pt.download")
+            print("Downloading public Cluster AI checkpoint...")
+            with urllib.request.urlopen(public_request, timeout=120) as source, temp.open("wb") as target:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+            if temp.stat().st_size < 1024:
+                temp.unlink(missing_ok=True)
+                raise RuntimeError("Downloaded checkpoint is unexpectedly small.")
+            temp.replace(DEST)
+            print(f"Checkpoint installed: {DEST}")
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404:
+                raise
         workflow = json.loads(request(f"{API}/actions/workflows/{WORKFLOW}"))
         runs_url = f"{API}/actions/workflows/{workflow['id']}/runs?status=success&per_page=30"
         runs = json.loads(request(runs_url)).get("workflow_runs", [])
