@@ -21,8 +21,6 @@
 
 ## ✨ Project pulse
 
-## ✨ Project pulse
-
 A quick live view of Cluster AI's development, using GitHub's own repository pages rather than external image widgets.
 
 | Project metric | Open live data |
