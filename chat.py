@@ -150,7 +150,7 @@ def main() -> None:
             try:
                 result = run_python(code)
                 if result["stdout"]:
-                    print(result["stdout"], end="" if str(result["stdout"]).endswith("\\n") else "\\n")
+                    print(result["stdout"], end="" if str(result["stdout"]).endswith("\n") else "\n")
                 if result["stderr"]:
                     print("Python error/output:", result["stderr"])
                 print(f"Python exit code: {result['returncode']}")
