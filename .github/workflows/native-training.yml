@@ -8,12 +8,14 @@ on:
       - "configs/native_cpu.json"
       - "configs/sft_cpu.json"
       - "data/native/cluster_native_v1.jsonl"
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       max_steps:
         description: "Maximum optimizer steps for this small CPU experiment"
         required: true
-        default: "2000"
+        default: "250"
         type: string
 
 permissions:
@@ -92,8 +94,8 @@ jobs:
       - name: Train expanded byte-level model with longer context from random initialization
         run: |
           STEPS="${{ inputs.max_steps || '2000' }}"
-          if ! [[ "$STEPS" =~ ^[0-9]+$ ]] || [ "$STEPS" -lt 1 ] || [ "$STEPS" -gt 2000 ]; then
-            echo "max_steps must be an integer between 1 and 2000."
+          if ! [[ "$STEPS" =~ ^[0-9]+$ ]] || [ "$STEPS" -lt 1 ] || [ "$STEPS" -gt 500 ]; then
+            echo "max_steps must be an integer between 1 and 500."
             exit 1
           fi
           python train.py \
@@ -125,6 +127,7 @@ jobs:
             --validation artifacts/native_sft/validation.jsonl \
             --config configs/sft_cpu.json \
             --output-dir artifacts/native_sft/model \
+            --max-steps 100 \
             --cpu
 
       - name: Record response quality test prompts
