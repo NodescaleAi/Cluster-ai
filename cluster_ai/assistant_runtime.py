@@ -55,6 +55,12 @@ def _teacher_answer(question: str, sources: list[dict[str, str]]) -> str | None:
     api_key = os.getenv("CLUSTERAI_TEACHER_API_KEY", "").strip()
     if not endpoint or not model:
         return None
+    # Remote providers require an API key; keyless access is allowed only for
+    # local Ollama-compatible endpoints.
+    host = urlparse(endpoint).hostname or ""
+    local_host = host in {"localhost", "127.0.0.1", "::1"}
+    if not api_key and not local_host:
+        return None
 
     endpoint = endpoint.rstrip("/")
     if not endpoint.endswith("/chat/completions"):
