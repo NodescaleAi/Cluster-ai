@@ -3,8 +3,19 @@ name: Cluster AI tests
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "**/*.md"
+      - "docs/**"
+      - "web/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "**/*.md"
+      - "docs/**"
+      - "web/**"
+  workflow_dispatch:
 
 concurrency:
   group: cluster-ai-ci-${{ github.ref }}
