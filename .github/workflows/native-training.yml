@@ -93,7 +93,7 @@ jobs:
 
       - name: Train expanded byte-level model with longer context from random initialization
         run: |
-          STEPS="${{ inputs.max_steps || '2000' }}"
+          STEPS="${{ inputs.max_steps || '250' }}"
           if ! [[ "$STEPS" =~ ^[0-9]+$ ]] || [ "$STEPS" -lt 1 ] || [ "$STEPS" -gt 500 ]; then
             echo "max_steps must be an integer between 1 and 500."
             exit 1
