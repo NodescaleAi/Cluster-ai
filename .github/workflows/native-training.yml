@@ -52,6 +52,16 @@ jobs:
             --output artifacts/native_dataset_audit.json \
             --require-training-ready
 
+      - name: Materialize existing owner authorization for original seed records
+        run: |
+          python authorize_native_seed_registry.py \
+            --dataset data/native/cluster_native_v1.jsonl \
+            --output artifacts/rights_registry_v1.json
+          python rights_evidence_registry.py audit \
+            --dataset data/native/cluster_native_v1.jsonl \
+            --registry artifacts/rights_registry_v1.json \
+            --require-scope internal_training
+
       - name: Verify training readiness
         run: |
           python native_training_preflight.py \
