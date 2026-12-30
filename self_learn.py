@@ -1,6 +1,7 @@
 """Autonomous, bounded web knowledge collection. Does not train model weights."""
 import argparse
 import json
+import itertools
 import time
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
@@ -38,10 +39,11 @@ def main():
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--interval", type=int, default=60, help="Seconds between searches")
     parser.add_argument("--sources", type=int, default=3)
+    parser.add_argument("--continuous", action="store_true")
     args = parser.parse_args()
-    if not 1 <= args.rounds <= 100 or args.interval < 10 or not 1 <= args.sources <= 8:
-        parser.error("rounds must be 1-100, interval at least 10, sources 1-8")
-    for cycle in range(args.rounds):
+    if not 1 <= args.rounds <= 100 or args.interval < 0 or not 1 <= args.sources <= 8:
+        parser.error("rounds must be 1-100, interval nonnegative, sources 1-8")
+    for cycle in (itertools.count() if args.continuous else range(args.rounds)):
         for index, topic in enumerate(TOPICS):
             readable = []
             try:
@@ -59,7 +61,8 @@ def main():
             saved = save_sources(readable)
             print(f"Round {cycle+1}: {topic}: {saved} readable sources saved", flush=True)
             if cycle < args.rounds - 1 or index < len(TOPICS) - 1:
-                time.sleep(args.interval)
+                if args.interval:
+                    time.sleep(args.interval)
 
 if __name__ == "__main__":
     main()
