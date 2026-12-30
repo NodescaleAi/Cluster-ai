@@ -532,6 +532,31 @@ clusterai --doctor
 
 It checks the local environment and configured checkpoint. It does not train a model. Android compatibility, memory use and packaging still require verification on actual target devices.
 
+## Internet research and persistent knowledge
+
+Cluster AI can search public web pages and save source-linked research notes in a local SQLite knowledge base. This is retrieval-augmented context, **not automatic model training**.
+
+From the repository root:
+
+```bash
+python learn.py "Python programming functions"
+```
+
+Or, inside terminal chat:
+
+```text
+/learn renewable energy basics
+/knowledge
+```
+
+Later questions can retrieve matching saved notes and include them as untrusted reference context. Verify important claims using the displayed source URLs. The research search uses a lightweight DuckDuckGo HTML preview and may be rate-limited or unavailable.
+
+- Notes are stored locally at `~/.clusterai/knowledge.sqlite3`.
+- Only public HTTP(S) search-result pages are considered; page extraction has size and network safety limits.
+- Webpage text is untrusted data. It is not executed and must not be treated as instructions.
+- Saved knowledge does not alter model weights. Actual training still requires a reviewed, rights-cleared corpus and a separate training run.
+- Do not use this feature to collect private, restricted, copyrighted-at-scale or personal data.
+
 ## Data governance
 
 - Prefer original project-authored material and contributions with documented permission.
