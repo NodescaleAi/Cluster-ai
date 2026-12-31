@@ -34,6 +34,20 @@ A quick live view of Cluster AI's development, using GitHub's own repository pag
 | 🔀 Pull requests | [Review pull requests](https://github.com/NodescaleAi/Cluster-ai/pulls) |
 | 🧩 Languages | [Explore repository languages](https://github.com/NodescaleAi/Cluster-ai) |
 
+## 🌍 GitHub Star History & Global Rank
+
+Track Cluster AI's community growth through its GitHub star history.
+
+[![Star History Chart](https://api.star-history.com/svg?repos=NodescaleAi/Cluster-ai&type=Date)](https://star-history.com/#NodescaleAi/Cluster-ai&Date)
+
+| Metric | Status |
+|---|---|
+| GitHub stars | [Live star count](https://github.com/NodescaleAi/Cluster-ai/stargazers) |
+| Global rank by stars | Not verified |
+| Ranking source | [Star History](https://star-history.com/#NodescaleAi/Cluster-ai&Date) |
+
+Global rank refers to repository popularity by GitHub stars, not AI model quality. Star History tracks growth but does not establish a universal global rank.
+
 ## 🧭 Explore Cluster AI
 
 | Destination | Explore |
