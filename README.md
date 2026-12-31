@@ -36,17 +36,21 @@ A quick live view of Cluster AI's development, using GitHub's own repository pag
 
 ## 🌍 GitHub Star History & Global Rank
 
-Track Cluster AI's community growth through its GitHub star history.
+Track Cluster AI's community growth and live GitHub star ranking.
+
+<p align="center">
+  <a href="https://www.star-history.com/NodescaleAi/Cluster-ai">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=NodescaleAi/Cluster-ai&type=rank&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=NodescaleAi/Cluster-ai&type=rank" />
+      <img alt="Star History Global Rank" src="https://api.star-history.com/badge?repo=NodescaleAi/Cluster-ai&type=rank" />
+    </picture>
+  </a>
+</p>
 
 [![Star History Chart](https://api.star-history.com/svg?repos=NodescaleAi/Cluster-ai&type=Date)](https://star-history.com/#NodescaleAi/Cluster-ai&Date)
 
-| Metric | Status |
-|---|---|
-| GitHub stars | [Live star count](https://github.com/NodescaleAi/Cluster-ai/stargazers) |
-| Global rank by stars | Not verified |
-| Ranking source | [Star History](https://star-history.com/#NodescaleAi/Cluster-ai&Date) |
-
-Global rank refers to repository popularity by GitHub stars, not AI model quality. Star History tracks growth but does not establish a universal global rank.
+Global rank measures GitHub repository popularity by stars, not AI model quality. The badge is provided by Star History and may display no rank when the repository is not yet ranked.
 
 ## 🧭 Explore Cluster AI
 
